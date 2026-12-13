@@ -28,10 +28,11 @@ export interface DocNode extends core.AstNode {
 	commentDescription?: string
 	description?: string
 	deprecated?: boolean
+	symbolData?: Record<string, unknown>
 	isFunctionHeader?: boolean
 	isImplicitFunction?: boolean
 	valid: boolean
-	access?: DocAccess
+	access?: DocAccess[]
 }
 
 export interface DocDirectiveNode extends core.AstNode {

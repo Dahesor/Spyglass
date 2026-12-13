@@ -280,6 +280,7 @@ export class Service {
 			['definition'],
 			['declaration'],
 			['implementation'],
+			['typeDefinition'],
 		])
 	}
 

@@ -25,7 +25,8 @@ describe('SymbolStorage ownership', () => {
 		t.assert.deepEqual(Object.keys(query.visibleMembers), ['__proto__'])
 		const exported = SymbolTable.getDependencyExports(service.storage.global, 'package')
 		const imports = new SymbolService(new SymbolStorage(exported))
-		for (const symbols of [service, imports]) {
+		const restored = SymbolTable.deserialize(SymbolTable.serialize(service.storage.global))
+		for (const symbols of [service, imports, new SymbolService(new SymbolStorage(restored))]) {
 			const child = symbols.lookup('constructor', ['toString', '__proto__']).symbol
 			t.assert.equal(child?.identifier, '__proto__')
 		}

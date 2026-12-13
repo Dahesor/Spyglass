@@ -804,10 +804,20 @@ export namespace SymbolTable {
 	 * @returns A copied table with parent links and shared usage references restored.
 	 */
 	export function link(table: UnlinkedSymbolTable): SymbolTable {
-		return linkOwned(rfdc()(table))
+		const clone = rfdc()
+		const copyMap = (map: UnlinkedSymbolMap): UnlinkedSymbolMap =>
+			Object.fromEntries(Object.entries(map).map(([key, { members, ...data }]) => [
+				key,
+				members ? { ...clone(data), members: copyMap(members) } : clone(data),
+			]))
+		return linkOwned(Object.fromEntries(
+			Object.entries(table).map(([category, map]) => [category, copyMap(map!)]),
+		))
 	}
 
-	function unlinkSymbolData(symbol: Symbol, members?: UnlinkedSymbolMap): UnlinkedSymbol {
+	const cloneMetadata = rfdc({ circles: true })
+
+	function unlinkSymbol(symbol: Symbol): UnlinkedSymbol {
 		const {
 			category: _category,
 			identifier: _identifier,
@@ -832,26 +842,22 @@ export namespace SymbolTable {
 			}
 		}
 		return {
-			...metadata,
-			...(members ? { members } : {}),
-			...(unlinkedScopes ? { scopes: unlinkedScopes } : {}),
+			...cloneMetadata(metadata),
+			...(symbol.members ? { members: unlinkSymbolMap(symbol.members) } : {}),
+			...(unlinkedScopes ? { scopes: cloneMetadata(unlinkedScopes) } : {}),
 		}
 	}
 
 	/** Copy one subtree for a document view without following its parent links. */
 	export function copyForView(source: Symbol): SymbolMap {
-		const clone = rfdc({ circles: true })
-		const copy = (symbol: Symbol): UnlinkedSymbol => {
-			const detached = clone(unlinkSymbolData(symbol))
-			if (symbol.members) {
-				detached.members = Object.fromEntries(
-					Object.entries(symbol.members).map(([key, child]) => [key, copy(child)]),
-				)
-			}
-			return detached
-		}
-		const map = { [source.identifier]: copy(source) }
+		const map = { [source.identifier]: unlinkSymbol(source) }
 		return linkOwned({ [source.category]: map })[source.category]!
+	}
+
+	function unlinkSymbolMap(map: SymbolMap): UnlinkedSymbolMap {
+		return Object.fromEntries(
+			Object.entries(map).map(([key, symbol]) => [key, unlinkSymbol(symbol)]),
+		)
 	}
 
 	function linkOwned(table: UnlinkedSymbolTable): SymbolTable {
@@ -908,25 +914,13 @@ export namespace SymbolTable {
 	 * @returns A copied table without parent links and shared usages occur only on the first isotope
 	 */
 	export function unlink(table: SymbolTable): UnlinkedSymbolTable {
-		const unlinkSymbolMap = (map: SymbolMap): UnlinkedSymbolMap => {
-			const result: UnlinkedSymbolMap = {}
-			for (const [identifier, childSymbol] of Object.entries(map)) {
-				result[identifier] = unlinkSymbolData(
-					childSymbol,
-					childSymbol.members && unlinkSymbolMap(childSymbol.members),
-				)
-			}
-			return result
-		}
-
-		const ans: UnlinkedSymbolTable = {}
+		const entries: [string, UnlinkedSymbolMap][] = []
 		for (const [category, map] of Object.entries(table)) {
 			if (map) {
-				ans[category] = unlinkSymbolMap(map)
+				entries.push([category, unlinkSymbolMap(map)])
 			}
 		}
-
-		return rfdc({ circles: true })(ans)
+		return Object.fromEntries(entries)
 	}
 
 	/**

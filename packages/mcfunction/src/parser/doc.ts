@@ -192,8 +192,8 @@ export function declareDocSymbol(
 		node: field,
 		fromDocDeclaration: true,
 	}
-	const access = node.access
-	const local = access?.visibility === core.SymbolIsotopeScope.Local
+	const policies = node.access ?? [{ visibility: core.SymbolIsotopeScope.Public }]
+	const local = policies[0]?.visibility === core.SymbolIsotopeScope.Local
 	const query = local
 		? core.LocalSymbol.queryInsideScope(
 			ctx.symbols,
@@ -205,32 +205,40 @@ export function declareDocSymbol(
 		: ctx.symbols.query(ctx.doc, category, identifier)
 	if (local) {
 		return query.enter({
-			data: { desc: node.description ?? '', deprecated: node.deprecated },
+			data: { desc: node.description ?? '', deprecated: node.deprecated, data: node.symbolData },
 			usage,
 		})
 	}
-	return query.enterIsotope(`doc:${ctx.doc.uri}:${node.range.start}`, {
-		data: {
-			scope: access?.visibility ?? core.SymbolIsotopeScope.Public,
-			...(
-				access?.visibility === core.SymbolIsotopeScope.Private
-					|| access?.visibility === core.SymbolIsotopeScope.Protected
-					? { visibleWithin: access.visibleWithin }
-					: {}
-			),
-			source: core.SymbolIsotopeProvider.DocBlock,
-			...(
-				access?.overrideLevel !== undefined ? { overrideLevel: access.overrideLevel } : {}
-			),
-			origin: { uri: ctx.doc.uri, contributor: 'binder' },
-			desc: node.description ?? '',
-			deprecated: node.deprecated,
-		},
-		usage,
-	})
+	for (const access of policies) {
+		query.enterIsotope(`doc:${ctx.doc.uri}:${node.range.start}:${access.visibility}`, {
+			data: {
+				scope: access.visibility ?? core.SymbolIsotopeScope.Public,
+				...(
+					access.visibility === core.SymbolIsotopeScope.Private
+						|| access.visibility === core.SymbolIsotopeScope.Protected
+						? { visibleWithin: access.visibleWithin }
+						: {}
+				),
+				source: core.SymbolIsotopeProvider.DocBlock,
+				...(
+					access.overrideLevel !== undefined ? { overrideLevel: access.overrideLevel } : {}
+				),
+				origin: { uri: ctx.doc.uri, contributor: 'binder' },
+				data: node.symbolData,
+				desc: node.description ?? '',
+				deprecated: node.deprecated,
+			},
+			usage,
+		})
+	}
+	return query
 }
 
-export function doc(src: core.Source, ctx: core.ParserContext, isFunctionHeader?: boolean): DocNode {
+export function doc(
+	src: core.Source,
+	ctx: core.ParserContext,
+	isFunctionHeader?: boolean,
+): DocNode {
 	// Only empty line and normal comments may precede the function header.
 	isFunctionHeader ??= src.innerCursor
 		=== /^(?:[ \t\r\n]|#(?!>)[^\r\n]*)*/.exec(src.string)![0].length
@@ -339,7 +347,7 @@ export function doc(src: core.Source, ctx: core.ParserContext, isFunctionHeader?
 	return ans
 }
 
-export const bindDoc = core.SyncBinder.create<DocNode>((node, ctx) => {
+export const bindDoc = core.AsyncBinder.create<DocNode>(async (node, ctx) => {
 	if (!node.valid) {
 		return
 	}
@@ -350,33 +358,14 @@ export const bindDoc = core.SyncBinder.create<DocNode>((node, ctx) => {
 	// Resolve the access policy before binding the target.
 	node.access = undefined
 	node.deprecated = undefined
-	const accessModifierSeen = new Set<string>()
-	let overrideLevel: number | undefined
+	node.symbolData = undefined
+	node.access = resolveDocAccess(node, ctx)
 	for (const occurrence of node.docDirectives) {
-		const docDirective = getDocDirective(ctx.meta, occurrence.identifier)
-		if (
-			!occurrence.valid || !docDirective
-			|| (!docDirective.allowDuplicates && accessModifierSeen.has(docDirective.identifier))
-		) {
-			continue
+		if (occurrence.argumentNode?.type.startsWith('mcdoc:')) {
+			await core.binder.fallback(occurrence, ctx)
+		} else {
+			core.binder.fallbackSync(occurrence, ctx)
 		}
-		accessModifierSeen.add(docDirective.identifier)
-		if (docDirective.isAccessModifier) {
-			const access = docDirective.modifyAccess(occurrence, node, ctx)
-			if (access?.visibility !== undefined) {
-				node.access = access
-			}
-			overrideLevel = access?.overrideLevel ?? overrideLevel
-		}
-	}
-	if (overrideLevel !== undefined) {
-		node.access = {
-			...(node.access ?? { visibility: core.SymbolIsotopeScope.Public }),
-			overrideLevel,
-		}
-	}
-	for (const occurrence of node.docDirectives) {
-		core.binder.fallbackSync(occurrence, ctx)
 	}
 	const seenDirectives = new Set<string>()
 	const descriptions: string[] = []
@@ -395,7 +384,67 @@ export const bindDoc = core.SyncBinder.create<DocNode>((node, ctx) => {
 	docTarget.binder(node, ctx)
 })
 
-export function getCurrentFunctionIdentifier(ctx: core.ProcessorContext): string | undefined {
+const defaultAccess: DocAccess[] = [{ visibility: core.SymbolIsotopeScope.Public }]
+
+function resolveDocAccess(node: DocNode, ctx: core.BinderContext): DocAccess[] {
+	const { Public, Internal, Private, Protected, Local } = core.SymbolIsotopeScope
+	const seenScopes = new Set<core.IsotopeScope>()
+	const privateRules = new Map<string, core.IsotopeVisibility>()
+	const protectedRules = new Map<string, core.IsotopeVisibility>()
+	const accessModifierSeen = new Set<string>()
+	let overrideLevel: number | undefined
+	for (const occurrence of node.docDirectives) {
+		const docDirective = getDocDirective(ctx.meta, occurrence.identifier)
+		if (
+			!occurrence.valid || !docDirective?.isAccessModifier
+			|| (!docDirective.allowDuplicates && accessModifierSeen.has(docDirective.identifier))
+		) {
+			continue
+		}
+		accessModifierSeen.add(docDirective.identifier)
+		const access = docDirective.modifyAccess(occurrence, node, ctx)
+		overrideLevel = access?.overrideLevel ?? overrideLevel
+		if (access?.visibility === undefined) {
+			continue
+		}
+		seenScopes.add(access.visibility)
+		if (access.visibility === Private || access.visibility === Protected) {
+			const rules = access.visibility === Private ? privateRules : protectedRules
+			for (const rule of access.visibleWithin) {
+				rules.set(JSON.stringify([rule.glob, rule.namespace, rule.path]), rule)
+			}
+		}
+	}
+	if (seenScopes.size === 0 && overrideLevel === undefined) {
+		return defaultAccess
+	}
+	if (seenScopes.size === 0 || seenScopes.has(Public)) {
+		return [{ visibility: Public, overrideLevel }]
+	}
+	if (seenScopes.has(Internal)) {
+		return [{ visibility: Internal, overrideLevel }]
+	}
+	const policies: DocAccess[] = []
+	const sameRules = privateRules.size === protectedRules.size
+		&& [...privateRules.keys()].every(key => protectedRules.has(key))
+	if (seenScopes.has(Private) && !(seenScopes.has(Protected) && sameRules)) {
+		policies.push({
+			visibility: Private,
+			visibleWithin: [...privateRules.values()],
+			overrideLevel,
+		})
+	}
+	if (seenScopes.has(Protected)) {
+		policies.push({
+			visibility: Protected,
+			visibleWithin: [...protectedRules.values()],
+			overrideLevel,
+		})
+	}
+	return policies.length ? policies : [{ visibility: Local, overrideLevel }]
+}
+
+export function getCurrentFunctionID(ctx: core.ProcessorContext): string | undefined {
 	const privateIdentifier = ctx.meta.getCustom<Map<string, string>>('impdoc:private_function')
 		?.get('uris')?.get(ctx.doc.uri)
 	if (privateIdentifier) {

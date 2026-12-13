@@ -11,7 +11,7 @@ import type {
 	StructTypePairField,
 } from '../../type/index.js'
 import { handleAttributes, shouldKeepAccordingToAttributeFilters } from '../attribute/index.js'
-import type { SimplifiedMcdocType } from '../checker/index.js'
+import { McdocCheckerContext, type SimplifiedMcdocType, simplify } from '../checker/index.js'
 
 export type SimpleCompletionField = { key: string; field: core.DeepReadonly<StructTypePairField> }
 
@@ -193,4 +193,30 @@ function getNumericCompletions(
 		})))
 	})
 	return ans
+}
+
+/** Resolves enumerable root field names and key types. */
+export function getRootKeys(
+	type: McdocType,
+	node: core.AstNode,
+	ctx: core.CheckerContext,
+) {
+	const { typeDef } = simplify(type, {
+		ctx: McdocCheckerContext.create(ctx, {}),
+		node: {
+			entryNode: { parent: undefined, runtimeKey: undefined },
+			node: { originalNode: node, inferredType: { kind: 'struct', fields: [] } },
+		},
+	})
+	const variants = typeDef.kind === 'union' ? typeDef.members : [typeDef]
+	const structs = variants.filter(member => member.kind === 'struct')
+	if (!structs.length) {
+		return undefined
+	}
+	const fields = getFields(typeDef, { ...ctx, offset: node.range.start })
+	const docByName = new Map(fields.map(({ key, field }) => [key, field.desc]))
+	const dynamicKeys = structs.flatMap(struct =>
+		struct.fields.map(field => field.key).filter(key => key.kind !== 'literal')
+	)
+	return { docByName, dynamicKeys }
 }

@@ -3,6 +3,7 @@ import * as json from '@spyglassmc/json'
 import { localize } from '@spyglassmc/locales'
 import * as mcdoc from '@spyglassmc/mcdoc'
 import type * as mcf from '@spyglassmc/mcfunction'
+import { getCurrentFunctionID, MacroNode } from '@spyglassmc/mcfunction'
 import * as nbt from '@spyglassmc/nbt'
 import { dissectUri, reportDissectError } from '../../binder/index.js'
 import { getTagValues } from '../../common/index.js'
@@ -27,8 +28,53 @@ const entry: core.Checker<mcf.McfunctionNode> = (node, ctx) => {
 	if (parts?.ok === false) {
 		reportDissectError(parts.path, parts.expected, ctx)
 	}
+	checkMacroLines(node, ctx)
 	for (const child of node.children) {
 		core.checker.fallbackSync(child, ctx)
+	}
+}
+
+function checkMacroLines(node: mcf.McfunctionNode, ctx: core.CheckerContext) {
+	const macroLines = node.children.filter(MacroNode.is)
+	if (!macroLines.length) {
+		return
+	}
+	const id = getCurrentFunctionID(ctx)
+	const data = id && ctx.symbols.query({ doc: ctx.doc, node }, 'function', id).symbolView?.data
+	if (!mcdoc.binder.TypeDefSymbolData.is(data)) {
+		return
+	}
+	const keys = mcdoc.runtime.getRootKeys(data.typeDef, node, macroTypeContext(ctx))
+	if (!keys) {
+		return
+	}
+	const { docByName, dynamicKeys } = keys
+	node.macroParameters = [...docByName]
+		.filter(([name]) => /^[a-zA-Z0-9_]+$/.test(name))
+		.map(([name, documentation]) => ({ name, documentation }))
+	const text = ctx.doc.getText()
+	for (const line of macroLines) {
+		for (const arg of line.children) {
+			if (
+				arg.type !== 'mcfunction:macro/argument'
+				|| !arg.value
+				|| docByName.has(arg.value)
+				|| !/^[a-zA-Z0-9_]+$/.test(arg.value) || text[arg.range.end - 1] !== ')'
+			) {
+				continue
+			}
+			const value: mcdoc.LiteralType = {
+				kind: 'literal',
+				value: { kind: 'string', value: arg.value },
+			}
+			if (!dynamicKeys.some(key => mcdoc.runtime.checker.isAssignable(value, key, ctx))) {
+				ctx.err.report(
+					localize('mcfunction.checker.undeclared-macro-argument', arg.value),
+					arg,
+					core.ErrorSeverity.Warning,
+				)
+			}
+		}
 	}
 }
 
@@ -182,6 +228,12 @@ const nbtResource: core.SyncChecker<NbtResourceNode> = (node, ctx) => {
 	nbt.checker.typeDefinition(type)(node.children[0], ctx)
 }
 
+function macroTypeContext(ctx: core.CheckerContext): core.CheckerContext {
+	return ctx.config.env.enableMcdocCaching
+		? { ...ctx, config: { ...ctx.config, env: { ...ctx.config.env, enableMcdocCaching: false } } }
+		: ctx
+}
+
 function nbtChecker(
 	dispatchedBy?: core.AstNode,
 	indexedBy?: core.AstNode,
@@ -204,6 +256,17 @@ function nbtChecker(
 			return
 		}
 		switch (node.properties.dispatcher) {
+			case 'minecraft:macro_function': {
+				if (!core.ResourceLocationNode.is(dispatchedBy) || dispatchedBy.isTag) {
+					break
+				}
+				const symbol = ctx.symbols.resolveAlias(dispatchedBy.symbol)
+				const data = ctx.symbols.viewFromContext(symbol, ctx.doc.uri)?.data
+				if (mcdoc.binder.TypeDefSymbolData.is(data)) {
+					nbt.checker.typeDefinition(data.typeDef)(tag, macroTypeContext(ctx))
+				}
+				break
+			}
 			case 'minecraft:entity':
 				if (nbt.NbtCompoundNode.is(tag)) {
 					const types =

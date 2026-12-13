@@ -2,7 +2,7 @@ import * as core from '@spyglassmc/core'
 import type { DocDirectiveNode, DocNode } from '../node/index.js'
 import type { DocDirective, DocDirectiveSuggestCtx, DocTargets } from '../parser/doc.js'
 import {
-	getCurrentFunctionIdentifier,
+	getCurrentFunctionID,
 	getDirectiveDescription,
 	getDocDirective,
 	isDocDirectiveAllowed,
@@ -119,7 +119,7 @@ function completeDocTargetArguments(
 }
 
 function completeThis(ctx: core.CompleterContext, range: core.RangeLike): core.CompletionItem {
-	const identifier = getCurrentFunctionIdentifier(ctx)
+	const identifier = getCurrentFunctionID(ctx)
 	return core.CompletionItem.create('THIS', range, {
 		kind: core.CompletionKind.Snippet,
 		insertText: identifier ?? 'THIS',
@@ -171,7 +171,7 @@ function completeInlineDocDirectives(
 			directive.isInline && directive.identifierRange.start > ctx.offset
 		)
 	) {
-		const identifier = getCurrentFunctionIdentifier(ctx)
+		const identifier = getCurrentFunctionID(ctx)
 		if (identifier) {
 			for (const item of items) {
 				item.insertText = core.CompletionItem.escape(`${item.label} ${identifier}`)

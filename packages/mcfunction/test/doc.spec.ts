@@ -377,7 +377,7 @@ describe('function header completion', () => {
 			t.assert.equal(items[0].insertText, 'demo:folder/self')
 			t.assert.equal(items[0].sortText! < items[1].sortText!, true)
 			t.assert.equal(items.some(item => item.label === '@override'), true)
-			t.assert.equal(items.some(item => item.label === '@private'), !marked.includes('@private'))
+			t.assert.equal(items.some(item => item.label === '@private'), true)
 			t.assert.equal(
 				items.some(item => item.label === '@chatonly'),
 				false,
@@ -406,7 +406,7 @@ describe('function header completion', () => {
 			const labels = complete(marked).map(item => item.label)
 			t.assert.equal(labels.includes('@protected'), true)
 			t.assert.equal(labels.includes('@chatonly'), false)
-			t.assert.equal(labels.includes('@private'), !marked.includes('@private'))
+			t.assert.equal(labels.includes('@private'), true)
 		})
 	}
 	for (const marked of ['#>|', '#>@|', '#>@pr|ivate', '#>@private @|']) {
@@ -525,6 +525,58 @@ function setup() {
 }
 
 describe('doc access and command usages', () => {
+	for (
+		const [modifiers, scope] of [
+			['@public @internal @protected @private @local', 'public'],
+			['@local @private @protected @internal @public', 'public'],
+			['@internal @protected @private @local', 'internal'],
+			['@local @private @protected @internal', 'internal'],
+		] as const
+	) {
+		it(`resolves ${modifiers} to one ${scope} isotope`, t => {
+			const env = setup()
+			t.assert.deepEqual(env.declaration(root + 'doc.mcfunction', modifiers).errors, [])
+			const scopes = env.raw().scopes!
+			t.assert.equal(scopes[scope]?.length, 1)
+			t.assert.equal(scopes[scope === 'public' ? 'internal' : 'public']?.length ?? 0, 0)
+			t.assert.equal(scopes.restricted?.length ?? 0, 0)
+		})
+	}
+	const { Private, Protected } = core.SymbolIsotopeScope
+	for (
+		const [privateScopes, protectedScopes, expected] of [
+			[['a', 'b', 'a'], [], [[Private, ['a', 'b']]]],
+			[[], ['b', 'a', 'b'], [[Protected, ['b', 'a']]]],
+			[['a', 'b', 'a'], ['b', 'a'], [[Protected, ['b', 'a']]]],
+			[['a', 'b'], ['b', 'c'], [[Private, ['a', 'b']], [Protected, ['b', 'c']]]],
+		] as const
+	) {
+		it(`merges private [${privateScopes}] and protected [${protectedScopes}]`, t => {
+			const env = setup()
+			const uri = root + 'doc.mcfunction'
+			const text = [
+				'say hi',
+				'#> @override objective coins Description',
+				...privateScopes.map(ns => `# @private within ${ns}`),
+				...protectedScopes.map(ns => `# @protected within ${ns}`),
+				'# @local',
+			].join('\n')
+			t.assert.deepEqual(env.declaration(uri, '', text).errors, [])
+			const isotopes = env.raw().scopes!.restricted!
+			t.assert.equal(isotopes.length, expected.length)
+			for (const [scope, namespaces] of expected) {
+				const isotope = isotopes.find(isotope => isotope.scope === scope)!
+				t.assert.equal(isotope.overrideLevel, 1)
+				t.assert.equal(isotope.desc, ' Description')
+				t.assert.equal(isotope.visibleWithin?.length, namespaces.length + 1)
+				t.assert.deepEqual(
+					isotope.visibleWithin?.filter(rule => rule.namespace),
+					namespaces.map(namespace => ({ namespace })),
+				)
+				t.assert.deepEqual(isotope.visibleWithin?.filter(rule => rule.glob), [{ glob: uri }])
+			}
+		})
+	}
 	it('binds explicit global declarations independently of a same-named local declaration', async t => {
 		const env = setup()
 		const text = '#> demo:doc\n#> @local objective coins Local\n#> @public objective coins Public'
@@ -1119,14 +1171,14 @@ describe('multiple inline doc directives', () => {
 
 describe('doc directive completion duplicates', () => {
 	const cases: [string, string, boolean][] = [
-		['new inline directive', 'say hi\n#> @private @|', false],
-		['partial inline directive', 'say hi\n#> @private @pr| function demo:test', false],
-		['inline to block', 'say hi\n#> @private function demo:test\n# @|', false],
-		['block to inline', 'say hi\n#> @| function demo:test\n# @private', false],
-		['block to block', 'say hi\n#> function demo:test\n# @private\n# @|', false],
-		['editing inline occurrence', 'say hi\n#> @pr|ivate function demo:test', true],
-		['editing block occurrence', 'say hi\n#> function demo:test\n# @pr|ivate', true],
-		['editing duplicate occurrence', 'say hi\n#> @private @pr|ivate function demo:test', false],
+		['new inline directive', 'say hi\n#> @internal @|', false],
+		['partial inline directive', 'say hi\n#> @internal @in| function demo:test', false],
+		['inline to block', 'say hi\n#> @internal function demo:test\n# @|', false],
+		['block to inline', 'say hi\n#> @| function demo:test\n# @internal', false],
+		['block to block', 'say hi\n#> function demo:test\n# @internal\n# @|', false],
+		['editing inline occurrence', 'say hi\n#> @in|ternal function demo:test', true],
+		['editing block occurrence', 'say hi\n#> function demo:test\n# @in|ternal', true],
+		['editing duplicate occurrence', 'say hi\n#> @internal @in|ternal function demo:test', false],
 	]
 	for (const [name, markedText, expected] of cases) {
 		it(name, t => {
@@ -1144,7 +1196,7 @@ describe('doc directive completion duplicates', () => {
 				core.ParserContext.create(env.project, { doc }),
 			)
 			const items = completeDoc(node, core.CompleterContext.create(env.project, { doc, offset }))
-			t.assert.equal(items.some(item => item.label === '@private'), expected)
+			t.assert.equal(items.some(item => item.label === '@internal'), expected)
 			t.assert.equal(items.some(item => item.label === '@repeatable'), true)
 			t.assert.equal(items.some(item => item.label === '@public'), true)
 		})

@@ -29,7 +29,7 @@ export const entry = core.AsyncBinder.create<McfunctionNode>(async (node, ctx) =
 	}
 	for (const child of node.children) {
 		if (DocNode.is(child)) {
-			bindDoc(child, ctx)
+			await bindDoc(child, ctx)
 		}
 	}
 	for (const child of node.children) {

@@ -51,6 +51,7 @@ import { MetaRegistry } from './MetaRegistry.js'
 import { ProfilerFactory } from './Profiler.js'
 
 const CacheAutoSaveInterval = 600_000 // 10 Minutes.
+const DependencyHashConcurrency = 16
 
 export type ProjectInitializerContext = Pick<
 	Project,
@@ -649,18 +650,41 @@ export class Project extends EventDispatcher<{
 		const dependencyChecksums = new Map<string, string>()
 		// Reuse these hashes during cache validation.
 		const dependencyHashes = new Map<string, string>()
-		const packages = await Promise.all([...this.#dependencyRoots].map(async root => {
-			const files = [...this.#dependencyFiles!].filter(uri => fileUtil.isSubUriOf(uri, root))
-				.sort()
-			const hashes = await Promise.all(
-				files.map(async uri => {
-					const hash = await this.fs.hash(uri)
-					dependencyHashes.set(uri, hash)
-					return [uri.slice(root.length), hash]
-				}),
-			)
-			return { root, files, checksum: await getSha1(JSON.stringify(hashes)) }
-		}))
+		const unreadable = new Set<string>()
+		const dependencies = this.#dependencyFiles
+		const pendingFiles = dependencies.values()
+		const hashFiles = async () => {
+			for (const uri of pendingFiles) {
+				try {
+					dependencyHashes.set(uri, await this.fs.hash(uri))
+				} catch (error) {
+					if (
+						this.externals.error.isKind(error, 'ENOENT')
+						|| this.externals.error.isKind(error, 'EISDIR')
+					) {
+						dependencies.delete(uri)
+						delete this.cacheService.checksums.files[uri]
+						this.emit('fileDeleted', { uri })
+					} else {
+						unreadable.add(uri)
+						this.logger.error(`[Project#ready] Failed hashing dependency file ${uri}`, error)
+					}
+				}
+			}
+		}
+		const workerCount = Math.min(DependencyHashConcurrency, dependencies.size)
+		await Promise.all(Array.from({ length: workerCount }, hashFiles))
+		const packages = []
+		for (const root of this.#dependencyRoots) {
+			const files = [...dependencies].filter(uri => fileUtil.isSubUriOf(uri, root)).sort()
+			if (files.some(uri => unreadable.has(uri))) {
+				// A partial fingerprint could identify this as a different, valid package.
+				this.ignoreDependency(root, symbolService)
+				continue
+			}
+			const hashes = files.map(uri => [uri.slice(root.length), dependencyHashes.get(uri)!])
+			packages.push({ root, files, checksum: await getSha1(JSON.stringify(hashes)) })
+		}
 		// Keep an unchanged cached package ahead of newly added copies, regardless of config order.
 		packages.sort((a, b) =>
 			Number(previousImports.get(b.root) === b.checksum)

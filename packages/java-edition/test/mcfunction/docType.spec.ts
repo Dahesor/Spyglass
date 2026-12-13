@@ -1,5 +1,5 @@
 import * as core from '@spyglassmc/core'
-import { mockProjectData } from '@spyglassmc/core/test/utils.ts'
+import { mockProjectData, SimpleProject } from '@spyglassmc/core/test/utils.ts'
 import * as je from '@spyglassmc/java-edition'
 import * as mcdoc from '@spyglassmc/mcdoc'
 import * as mcf from '@spyglassmc/mcfunction'
@@ -97,6 +97,47 @@ describe('@type', () => {
 			true,
 		)
 	})
+})
+
+describe('embedded mcdoc references', () => {
+	for (const newline of ['\n', '\r\n']) {
+		it('binds paths from the root ' + JSON.stringify(newline), async t => {
+			const project = mockProjectData()
+			mcdoc.initialize(project)
+			je.mcf.initialize(project, { type: 'root', children: {} }, '1.21.5')
+			const uri = 'file:///data/demo/function/self.mcfunction'
+			const content = [
+				'#>function demo:self',
+				'#@type ::java::util::text::Textd',
+				'#@type RootType',
+				'#@type java::util::text::Text',
+				'#@type ::java::util::text::Text',
+				'#@type RootType<MissingArg>',
+				'#@type missing::Thing',
+				'#@macro {',
+				'#  valid: ::RootType,',
+				'#  nested: [java::util::text::Typo],',
+				'#}',
+			].join(newline)
+			const files = new SimpleProject(project.meta, [
+				{ uri, content },
+				{ uri: 'file:///java/util/text.mcdoc', content: 'struct Text {}' },
+				{ uri: 'file:///mod.mcdoc', content: 'struct RootType {}' },
+			])
+			files.parse()
+			await files.bind()
+			const errors = files.dumpState(['nodes']).nodes[uri].binderErrors ?? []
+			const diagnostics = errors.map(
+				e => [e.severity, content.slice(e.range.start, e.range.end)],
+			)
+			t.assert.deepEqual(diagnostics, [
+				[core.ErrorSeverity.Warning, 'java::util::text::Textd'],
+				[core.ErrorSeverity.Warning, 'MissingArg'],
+				[core.ErrorSeverity.Warning, 'missing::Thing'],
+				[core.ErrorSeverity.Warning, 'java::util::text::Typo'],
+			])
+		})
+	}
 })
 
 describe('@macro', () => {

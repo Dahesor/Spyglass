@@ -7,6 +7,7 @@ export interface McfunctionNode
 	extends core.SequenceNode<CommandNode | MacroNode | DocNode | core.CommentNode | core.ErrorNode>
 {
 	type: 'mcfunction:entry'
+	macroParameters?: { name: string; documentation?: string }[]
 }
 export namespace McfunctionNode {
 	/* istanbul ignore next */

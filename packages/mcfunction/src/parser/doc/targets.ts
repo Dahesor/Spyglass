@@ -4,7 +4,7 @@ import type { DocNode } from '../../node/index.js'
 import {
 	declareDocSymbol,
 	DefaultDocTarget,
-	getCurrentFunctionIdentifier,
+	getCurrentFunctionID,
 	registerDocTarget,
 } from '../doc.js'
 
@@ -255,7 +255,7 @@ class FunctionDocTarget extends RegistryDocTarget {
 			return
 		}
 		if (node.isFunctionHeader) {
-			const currentFunction = getCurrentFunctionIdentifier(ctx)
+			const currentFunction = getCurrentFunctionID(ctx)
 			const identifier = core.ResourceLocationNode.toString(field, 'full')
 			if (!currentFunction || currentFunction !== identifier) {
 				ctx.err.report(
@@ -267,7 +267,7 @@ class FunctionDocTarget extends RegistryDocTarget {
 				)
 				return
 			}
-			if (node.access?.visibility === core.SymbolIsotopeScope.Local) {
+			if (node.access?.[0]?.visibility === core.SymbolIsotopeScope.Local) {
 				ctx.symbols.clear({
 					uri: ctx.doc.uri,
 					contributor: 'uri_binder',

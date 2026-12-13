@@ -178,6 +178,7 @@ abstract class AccessModifierDirective extends DefaultDocDirective {
 }
 
 abstract class ScopedAccessModifierDirective extends AccessModifierDirective {
+	override readonly allowDuplicates = true
 	override parseArguments(
 		src: core.Source,
 		directive: DocDirectiveNode,
@@ -812,6 +813,20 @@ export class MacroDirective extends McdocDirective {
 	override readonly identifier = 'macro'
 	override readonly allowedTargets = ['function']
 	override readonly allowDuplicates: boolean = false
+	override handleDirective(
+		directive: core.DeepReadonly<DocDirectiveNode>,
+		node: DocNode,
+		ctx: core.BinderContext,
+	): DocDirectiveReturn {
+		const convertEmbeddedType = ctx.meta.getCustom<
+			(type: core.DeepReadonly<core.AstNode>, ctx: core.BinderContext) => unknown
+		>('mcdoc:type_converter')?.get('embedded')
+		const typeDef = directive.argumentNode && convertEmbeddedType?.(directive.argumentNode, ctx)
+		if (typeDef) {
+			node.symbolData = { typeDef }
+		}
+		return {}
+	}
 	protected override parseType(input: core.Source, ctx: core.ParserContext) {
 		input.skipWhitespace()
 		let source = input
