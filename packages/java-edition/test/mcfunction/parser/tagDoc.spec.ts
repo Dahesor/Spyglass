@@ -1,14 +1,14 @@
 import * as core from '@spyglassmc/core'
 import { mockProjectData } from '@spyglassmc/core/test/utils.ts'
+import { bindDoc, doc as parseDoc } from '@spyglassmc/imp-doc'
 import * as mcf from '@spyglassmc/mcfunction'
-import { bindDoc, doc as parseDoc } from '@spyglassmc/mcfunction/lib/parser/doc.js'
 import { it } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import { argument } from '../../../lib/mcfunction/parser/argument.js'
 import { getPatch } from '../../../lib/mcfunction/tree/patch.js'
 
 for (const docFirst of [false, true]) {
-	it(`binds tag additions as implementations both inside and outside the doc scope (doc first: ${docFirst})`, t => {
+	it(`binds tag additions as implementations both inside and outside the doc scope (doc first: ${docFirst})`, async t => {
 		const project = mockProjectData()
 		mcf.initialize(project)
 		const root = 'file:///pack/data/test/function/'
@@ -45,14 +45,14 @@ for (const docFirst of [false, true]) {
 		const declaration = () => {
 			const source = new core.Source(inner.getText()).nextLine()
 			const node = parseDoc(source, core.ParserContext.create(project, { doc: inner }))
-			bindDoc(node, core.BinderContext.create(project, { doc: inner }))
+			return bindDoc(node, core.BinderContext.create(project, { doc: inner }))
 		}
 		if (docFirst) {
-			declaration()
+			await declaration()
 		}
 		const homeNode = bindCommand(home)
 		if (!docFirst) {
-			declaration()
+			await declaration()
 		}
 		bindCommand(inner)
 		bindCommand(home, remove)

@@ -1,6 +1,6 @@
 import * as core from '@spyglassmc/core'
 import { localeQuote, localize } from '@spyglassmc/locales'
-import type { DocAccess, DocDirectiveNode, DocNode } from '../../node/index.js'
+import type { DocAccess, DocDirectiveNode, DocNode } from '../node/doc.js'
 import {
 	DefaultDocDirective,
 	type DocDirective,
@@ -9,7 +9,7 @@ import {
 	type DocDirectiveReturn,
 	type DocDirectiveSuggestCtx,
 	registerDocDirective,
-} from '../doc.js'
+} from '../parser/doc.js'
 
 export function registerDocDirectives(meta: core.MetaRegistry): void {
 	const directives: DocDirective[] = [

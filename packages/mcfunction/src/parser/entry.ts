@@ -1,16 +1,10 @@
 import * as core from '@spyglassmc/core'
+import { doc, type DocNode } from '@spyglassmc/imp-doc'
 import { localize } from '@spyglassmc/locales'
-import type {
-	CommandNode,
-	CommandOptions,
-	DocNode,
-	MacroNode,
-	McfunctionNode,
-} from '../node/index.js'
+import type { CommandNode, CommandOptions, MacroNode, McfunctionNode } from '../node/index.js'
 import type { RootTreeNode } from '../tree/index.js'
 import type { ArgumentParserGetter } from './argument.js'
 import { command } from './command.js'
-import { doc } from './doc.js'
 import { macro } from './macro.js'
 
 export interface McfunctionOptions {

@@ -20,7 +20,7 @@ export type DocAccess =
 	}
 
 export interface DocNode extends core.AstNode {
-	type: 'mcfunction:doc'
+	type: 'impdoc:doc'
 	children: core.AstNode[]
 	fields: core.AstNode[]
 	docDirectives: DocDirectiveNode[]
@@ -36,7 +36,7 @@ export interface DocNode extends core.AstNode {
 }
 
 export interface DocDirectiveNode extends core.AstNode {
-	type: 'mcfunction:doc_directive'
+	type: 'impdoc:directive'
 	identifier: string
 	children: core.AstNode[]
 	identifierRange: core.Range
@@ -54,6 +54,6 @@ export namespace DocNode {
 	export function is(
 		node: core.DeepReadonly<core.AstNode> | undefined,
 	): node is core.DeepReadonly<DocNode> {
-		return node?.type === 'mcfunction:doc'
+		return node?.type === 'impdoc:doc'
 	}
 }

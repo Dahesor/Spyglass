@@ -1,6 +1,6 @@
 import type * as core from '@spyglassmc/core'
+import type { DocNode } from '@spyglassmc/imp-doc'
 import type { CommandNode } from './command.js'
-import type { DocNode } from './doc.js'
 import type { MacroNode } from './macro.js'
 
 export interface McfunctionNode

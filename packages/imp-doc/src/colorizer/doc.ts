@@ -1,5 +1,5 @@
 import * as core from '@spyglassmc/core'
-import type { DocDirectiveNode, DocNode } from '../node/index.js'
+import type { DocDirectiveNode, DocNode } from '../node/doc.js'
 
 export const docDirective: core.Colorizer<DocDirectiveNode> = (node, ctx) => [
 	core.ColorToken.create(node.identifierRange, 'docDirective'),

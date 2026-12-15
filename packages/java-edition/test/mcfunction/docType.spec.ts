@@ -1,8 +1,8 @@
 import * as core from '@spyglassmc/core'
 import { mockProjectData, SimpleProject } from '@spyglassmc/core/test/utils.ts'
+import { doc as parseDoc } from '@spyglassmc/imp-doc'
 import * as je from '@spyglassmc/java-edition'
 import * as mcdoc from '@spyglassmc/mcdoc'
-import * as mcf from '@spyglassmc/mcfunction'
 import { describe, it } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 
@@ -17,7 +17,7 @@ function parse(text: string) {
 		text,
 	)
 	const ctx = core.ParserContext.create(project, { doc })
-	const node = mcf.doc(new core.Source(text), ctx)
+	const node = parseDoc(new core.Source(text), ctx)
 	core.AstNode.setParents(node)
 	return { project, doc, ctx, node }
 }

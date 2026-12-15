@@ -1,6 +1,6 @@
 import * as core from '@spyglassmc/core'
 import { localeQuote, localize } from '@spyglassmc/locales'
-import type { DocAccess, DocDirectiveNode, DocNode } from '../node/index.js'
+import type { DocAccess, DocDirectiveNode, DocNode } from '../node/doc.js'
 
 /**
  * The return type of a documentation directive handler.
@@ -180,60 +180,6 @@ export function registerDocDirective(meta: core.MetaRegistry, directive: DocDire
 }
 
 /** Writes a symbol declaration for a doc block */
-export function declareDocSymbol(
-	node: DocNode,
-	field: core.AstNode,
-	category: string,
-	identifier: string,
-	ctx: core.BinderContext,
-): core.SymbolQuery {
-	const usage: core.SymbolAdditionUsage = {
-		type: 'declaration',
-		node: field,
-		fromDocDeclaration: true,
-	}
-	const policies = node.access ?? [{ visibility: core.SymbolIsotopeScope.Public }]
-	const local = policies[0]?.visibility === core.SymbolIsotopeScope.Local
-	const query = local
-		? core.LocalSymbol.queryInsideScope(
-			ctx.symbols,
-			{ doc: ctx.doc, node: field },
-			core.LocalSymbolVisibility.File,
-			category,
-			identifier,
-		)
-		: ctx.symbols.query(ctx.doc, category, identifier)
-	if (local) {
-		return query.enter({
-			data: { desc: node.description ?? '', deprecated: node.deprecated, data: node.symbolData },
-			usage,
-		})
-	}
-	for (const access of policies) {
-		query.enterIsotope(`doc:${ctx.doc.uri}:${node.range.start}:${access.visibility}`, {
-			data: {
-				scope: access.visibility ?? core.SymbolIsotopeScope.Public,
-				...(
-					access.visibility === core.SymbolIsotopeScope.Private
-						|| access.visibility === core.SymbolIsotopeScope.Protected
-						? { visibleWithin: access.visibleWithin }
-						: {}
-				),
-				source: core.SymbolIsotopeProvider.DocBlock,
-				...(
-					access.overrideLevel !== undefined ? { overrideLevel: access.overrideLevel } : {}
-				),
-				origin: { uri: ctx.doc.uri, contributor: 'binder' },
-				data: node.symbolData,
-				desc: node.description ?? '',
-				deprecated: node.deprecated,
-			},
-			usage,
-		})
-	}
-	return query
-}
-
 export function doc(
 	src: core.Source,
 	ctx: core.ParserContext,
@@ -269,7 +215,7 @@ export function doc(
 		directive.range.end = directiveStart
 	}
 	const ans: DocNode = {
-		type: 'mcfunction:doc',
+		type: 'impdoc:doc',
 		range: core.Range.create(start),
 		children: [...inlineDirectives, directive],
 		fields: [],
@@ -347,126 +293,6 @@ export function doc(
 	return ans
 }
 
-export const bindDoc = core.AsyncBinder.create<DocNode>(async (node, ctx) => {
-	if (!node.valid) {
-		return
-	}
-	const docTarget = ctx.meta.getCustom<DocTargets>('impdoc:target')?.get(node.directive.value)
-	if (!docTarget) {
-		return
-	}
-	// Resolve the access policy before binding the target.
-	node.access = undefined
-	node.deprecated = undefined
-	node.symbolData = undefined
-	node.access = resolveDocAccess(node, ctx)
-	for (const occurrence of node.docDirectives) {
-		if (occurrence.argumentNode?.type.startsWith('mcdoc:')) {
-			await core.binder.fallback(occurrence, ctx)
-		} else {
-			core.binder.fallbackSync(occurrence, ctx)
-		}
-	}
-	const seenDirectives = new Set<string>()
-	const descriptions: string[] = []
-	for (const occurrence of node.docDirectives) {
-		if (occurrence.valid) {
-			const result = handleDocDirective(occurrence, docTarget, node, ctx, seenDirectives)
-			if (result?.desc?.length) {
-				descriptions.push(result.desc.join('\n'))
-			}
-		}
-	}
-	node.description = [node.commentDescription, ...descriptions].filter(value =>
-		value !== undefined && value !== ''
-	)
-		.join('\n\n') || undefined
-	docTarget.binder(node, ctx)
-})
-
-const defaultAccess: DocAccess[] = [{ visibility: core.SymbolIsotopeScope.Public }]
-
-function resolveDocAccess(node: DocNode, ctx: core.BinderContext): DocAccess[] {
-	const { Public, Internal, Private, Protected, Local } = core.SymbolIsotopeScope
-	const seenScopes = new Set<core.IsotopeScope>()
-	const privateRules = new Map<string, core.IsotopeVisibility>()
-	const protectedRules = new Map<string, core.IsotopeVisibility>()
-	const accessModifierSeen = new Set<string>()
-	let overrideLevel: number | undefined
-	for (const occurrence of node.docDirectives) {
-		const docDirective = getDocDirective(ctx.meta, occurrence.identifier)
-		if (
-			!occurrence.valid || !docDirective?.isAccessModifier
-			|| (!docDirective.allowDuplicates && accessModifierSeen.has(docDirective.identifier))
-		) {
-			continue
-		}
-		accessModifierSeen.add(docDirective.identifier)
-		const access = docDirective.modifyAccess(occurrence, node, ctx)
-		overrideLevel = access?.overrideLevel ?? overrideLevel
-		if (access?.visibility === undefined) {
-			continue
-		}
-		seenScopes.add(access.visibility)
-		if (access.visibility === Private || access.visibility === Protected) {
-			const rules = access.visibility === Private ? privateRules : protectedRules
-			for (const rule of access.visibleWithin) {
-				rules.set(JSON.stringify([rule.glob, rule.namespace, rule.path]), rule)
-			}
-		}
-	}
-	if (seenScopes.size === 0 && overrideLevel === undefined) {
-		return defaultAccess
-	}
-	if (seenScopes.size === 0 || seenScopes.has(Public)) {
-		return [{ visibility: Public, overrideLevel }]
-	}
-	if (seenScopes.has(Internal)) {
-		return [{ visibility: Internal, overrideLevel }]
-	}
-	const policies: DocAccess[] = []
-	const sameRules = privateRules.size === protectedRules.size
-		&& [...privateRules.keys()].every(key => protectedRules.has(key))
-	if (seenScopes.has(Private) && !(seenScopes.has(Protected) && sameRules)) {
-		policies.push({
-			visibility: Private,
-			visibleWithin: [...privateRules.values()],
-			overrideLevel,
-		})
-	}
-	if (seenScopes.has(Protected)) {
-		policies.push({
-			visibility: Protected,
-			visibleWithin: [...protectedRules.values()],
-			overrideLevel,
-		})
-	}
-	return policies.length ? policies : [{ visibility: Local, overrideLevel }]
-}
-
-export function getCurrentFunctionID(ctx: core.ProcessorContext): string | undefined {
-	const privateIdentifier = ctx.meta.getCustom<Map<string, string>>('impdoc:private_function')
-		?.get('uris')?.get(ctx.doc.uri)
-	if (privateIdentifier) {
-		return privateIdentifier
-	}
-	for (const symbol of ctx.symbols.getSymbolsInFile(ctx.doc.uri)) {
-		if (symbol.category !== 'function') {
-			continue
-		}
-		for (const owner of core.SymbolUtil.allUsageContainers(symbol)) {
-			const isCurrentFile = (location: core.SymbolLocation) =>
-				location.uri === ctx.doc.uri
-				&& (location.fromFile || location.contributor === 'uri_binder')
-			if (owner.definition?.some(isCurrentFile) || owner.implementation?.some(isCurrentFile)) {
-				return symbol.identifier
-			}
-		}
-	}
-	const match = /\/data\/([^/]+)\/functions?\/(.+)\.mcfunction$/.exec(ctx.doc.uri)
-	return match ? `${decodeURIComponent(match[1])}:${decodeURIComponent(match[2])}` : undefined
-}
-
 export function getDirectiveDescription(directive: DocDirective): string | undefined {
 	return directive.description?.length
 		? directive.description.map(key => localize(key)).join('  \n')
@@ -482,60 +308,6 @@ export function getDocDirective(
 	identifier: string,
 ): DocDirective | undefined {
 	return meta.getCustom<DocDirective>('impdoc:directive')?.get(identifier)
-}
-
-function handleDocDirective(
-	occurrence: core.DeepReadonly<DocDirectiveNode>,
-	target: DocTargets,
-	node: DocNode,
-	ctx: core.BinderContext,
-	seenDirectives: Set<string>,
-	caller?: core.DeepReadonly<DocDirectiveNode>,
-): DocDirectiveReturn | undefined {
-	const identifier = occurrence.identifier
-	const range = occurrence.range
-	const directive = getDocDirective(ctx.meta, identifier)
-	if (!directive) {
-		// Unknown directives are parsed for compatibility but do not bind.
-		return undefined
-	}
-	if (!caller && !isDocDirectiveAllowed(directive, target)) {
-		ctx.err.report(
-			localize(
-				'mcfunction.doc.directive.diagnostic.disallowed',
-				localeQuote(identifier),
-				localeQuote(target.identifier),
-			),
-			range,
-		)
-		return undefined
-	}
-	if (!directive.allowDuplicates && seenDirectives.has(identifier)) {
-		ctx.err.report(
-			localize('mcfunction.doc.directive.diagnostic.duplicate', localeQuote(identifier)),
-			occurrence.identifierRange,
-			core.ErrorSeverity.Warning,
-		)
-		return undefined
-	}
-	seenDirectives.add(identifier)
-	const seenChildren = new Set<string>()
-	const children = new Set(occurrence.docDirectives)
-	const handled = new Set<core.DeepReadonly<DocDirectiveNode>>()
-	const result = directive.handleDirective(occurrence, node, ctx, {
-		caller,
-		handleDirective: child => {
-			if (!children.has(child) || !child.valid || handled.has(child)) {
-				return undefined
-			}
-			handled.add(child)
-			return handleDocDirective(child, target, node, ctx, seenChildren, occurrence)
-		},
-	})
-	if (result.mark_deprecated) {
-		node.deprecated = true
-	}
-	return result
 }
 
 function peekIndentedDocLine(src: core.Source, indent: number) {
@@ -578,7 +350,7 @@ function parseDirective(
 	const identifier = src.readUntil(...core.Whitespaces)
 	const identifierRange = core.Range.create(cursorStart, src)
 	const node: DocDirectiveNode = {
-		type: 'mcfunction:doc_directive',
+		type: 'impdoc:directive',
 		range: core.Range.create(cursorStart, src),
 		identifier,
 		identifierRange,

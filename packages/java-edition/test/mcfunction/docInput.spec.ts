@@ -1,9 +1,9 @@
 import * as core from '@spyglassmc/core'
 import { mockProjectData, SimpleProject } from '@spyglassmc/core/test/utils.ts'
+import { bindDoc, completeDoc, doc as parseDoc, type DocNode } from '@spyglassmc/imp-doc'
 import * as je from '@spyglassmc/java-edition'
 import * as mcdoc from '@spyglassmc/mcdoc'
 import * as mcf from '@spyglassmc/mcfunction'
-import { completeDoc } from '@spyglassmc/mcfunction/lib/completer/doc.js'
 import * as nbt from '@spyglassmc/nbt'
 import { describe, it } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'
@@ -20,7 +20,7 @@ function parse(marked: string, project = mockProjectData()) {
 		text,
 	)
 	const ctx = core.ParserContext.create(project, { doc })
-	const node = mcf.doc(new core.Source(text), ctx)
+	const node = parseDoc(new core.Source(text), ctx)
 	core.AstNode.setParents(node)
 	return { project, doc, ctx, node, offset }
 }
@@ -41,7 +41,7 @@ describe('@input', () => {
 			)
 			t.assert.equal(ctx.err.errors.length, 0)
 			const binder = core.BinderContext.create(project, { doc })
-			binder.symbols.contributeAs('binder', () => mcf.bindDoc(node, binder))
+			binder.symbols.contributeAs('binder', () => bindDoc(node, binder))
 			t.assert.equal(node.description, expected)
 			const command = node.docDirectives[0].argumentNode!.children![0] as mcf.CommandNode
 			const value = command.children.at(-1)!.children[0] as core.AstNode & {
@@ -118,7 +118,7 @@ describe('@input', () => {
 				'#>function demo:self\n# @input ' + args + '\n#  Description\n# Other',
 			)
 			const binder = core.BinderContext.create(project, { doc })
-			binder.symbols.contributeAs('binder', () => mcf.bindDoc(node, binder))
+			binder.symbols.contributeAs('binder', () => bindDoc(node, binder))
 			t.assert.equal(ctx.err.errors.length, 0)
 			t.assert.equal(node.description, expected)
 			t.assert.equal(node.docDirectives[0].inputComment, 'Description')
@@ -185,7 +185,7 @@ describe('@input', () => {
 					core.ParserContext.create(project, { doc }),
 				)
 				await project.meta.getChecker(file.type)(file, ctx)
-				const docNode = file.children[0].children![0] as mcf.DocNode
+				const docNode = file.children[0].children![0] as DocNode
 				const items = completeDoc(
 					docNode,
 					core.CompleterContext.create(project, { doc, offset }),

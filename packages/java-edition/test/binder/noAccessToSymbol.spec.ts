@@ -1,8 +1,8 @@
 /* eslint-disable no-restricted-syntax */
 import * as core from '@spyglassmc/core'
 import { mockProjectData } from '@spyglassmc/core/test/utils.ts'
+import { bindDoc, doc as parseDoc } from '@spyglassmc/imp-doc'
 import * as mcf from '@spyglassmc/mcfunction'
-import { bindDoc, doc as parseDoc } from '@spyglassmc/mcfunction/lib/parser/doc.js'
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'

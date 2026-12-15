@@ -1,12 +1,8 @@
 import * as core from '@spyglassmc/core'
-import type { DocDirectiveNode, DocNode } from '../node/index.js'
+import { getCurrentFunctionID } from '../function.js'
+import type { DocDirectiveNode, DocNode } from '../node/doc.js'
 import type { DocDirective, DocDirectiveSuggestCtx, DocTargets } from '../parser/doc.js'
-import {
-	getCurrentFunctionID,
-	getDirectiveDescription,
-	getDocDirective,
-	isDocDirectiveAllowed,
-} from '../parser/doc.js'
+import { getDirectiveDescription, getDocDirective, isDocDirectiveAllowed } from '../parser/doc.js'
 
 type DirectiveNode = core.DeepReadonly<DocDirectiveNode>
 type DocumentationNode = core.DeepReadonly<DocNode>

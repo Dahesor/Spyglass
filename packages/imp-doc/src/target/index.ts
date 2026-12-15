@@ -1,12 +1,9 @@
 import * as core from '@spyglassmc/core'
 import { localeQuote, localize } from '@spyglassmc/locales'
-import type { DocNode } from '../../node/index.js'
-import {
-	declareDocSymbol,
-	DefaultDocTarget,
-	getCurrentFunctionID,
-	registerDocTarget,
-} from '../doc.js'
+import { declareDocSymbol } from '../binder/doc.js'
+import { getCurrentFunctionID } from '../function.js'
+import type { DocNode } from '../node/doc.js'
+import { DefaultDocTarget, registerDocTarget } from '../parser/doc.js'
 
 export function registerDocTargets(meta: core.MetaRegistry): void {
 	registerDocTarget(meta, new FunctionDocTarget())

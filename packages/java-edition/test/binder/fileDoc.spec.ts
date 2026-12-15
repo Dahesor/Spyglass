@@ -1,7 +1,7 @@
 import * as core from '@spyglassmc/core'
 import { mockProjectData } from '@spyglassmc/core/test/utils.ts'
+import { bindDoc, doc as parseDoc } from '@spyglassmc/imp-doc'
 import * as mcf from '@spyglassmc/mcfunction'
-import { bindDoc, doc as parseDoc } from '@spyglassmc/mcfunction/lib/parser/doc.js'
 import { describe, it } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import { registerResourceLocationResolver, uriBinder } from '../../lib/binder/index.js'
