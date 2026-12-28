@@ -1,3 +1,18 @@
+import {
+	AsyncBinder,
+	Dev,
+	ErrorSeverity,
+	FloatNode,
+	IntegerNode,
+	LocalSymbol,
+	LocalSymbolVisibility,
+	LongNode,
+	Range,
+	ResourceLocationNode,
+	StringNode,
+	SymbolUtil,
+	traversePreOrder,
+} from '@spyglassmc/core'
 import type {
 	AstNode,
 	BinderContext,
@@ -8,21 +23,8 @@ import type {
 	Symbol,
 	SymbolQuery,
 } from '@spyglassmc/core'
-import {
-	AsyncBinder,
-	Dev,
-	ErrorSeverity,
-	FloatNode,
-	IntegerNode,
-	LongNode,
-	Range,
-	ResourceLocationNode,
-	StringNode,
-	SymbolUtil,
-	SymbolVisibility,
-	traversePreOrder,
-} from '@spyglassmc/core'
 import { localeQuote, localize } from '@spyglassmc/locales'
+import { identifierToSeg } from '../common.js'
 import type {
 	AnyTypeNode,
 	AttributeValueNode,
@@ -34,7 +36,6 @@ import type {
 	ModuleNode,
 	StructFieldNode,
 	StructKeyNode,
-	TypeNode,
 } from '../node/index.js'
 import {
 	AttributeNode,
@@ -74,6 +75,7 @@ import {
 	TypeArgBlockNode,
 	TypeBaseNode,
 	TypedNumberNode,
+	TypeNode,
 	TypeParamBlockNode,
 	TypeParamNode,
 	UnionTypeNode,
@@ -247,14 +249,15 @@ function hoist(node: ModuleNode, ctx: McdocBinderContext): void {
 		// they will go to the definition in the imported file.
 
 		const target = resolvePath(path, ctx)
-		ctx.symbols.query(
+		LocalSymbol.queryInsideScope(
+			ctx.symbols,
 			{ doc: ctx.doc, node },
+			LocalSymbolVisibility.File,
 			'mcdoc',
-			`${ctx.moduleIdentifier}::${identifier.value}`,
+			memberPath(ctx, identifier.value),
 		).ifDeclared((symbol) => reportDuplicatedDeclaration(ctx, symbol, identifier)).elseEnter({
 			data: {
 				subcategory: 'use_statement_binding',
-				visibility: SymbolVisibility.File,
 				data: target ? { target } satisfies UseStatementBindingData : undefined,
 			},
 			usage: { type: 'definition', node: identifier, fullRange: node },
@@ -271,7 +274,8 @@ function hoist(node: ModuleNode, ctx: McdocBinderContext): void {
 	) {
 		const { docComments, identifier, keyword } = destructor(node)
 		const name = identifier?.value ?? nextAnonymousIdentifier(node, ctx)
-		ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', `${ctx.moduleIdentifier}::${name}`)
+
+		ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', memberPath(ctx, name))
 			.ifDeclared((symbol) => reportDuplicatedDeclaration(ctx, symbol, identifier ?? node))
 			.elseEnter({
 				data: { data: getData(node), desc: DocCommentsNode.asText(docComments), subcategory },
@@ -286,10 +290,11 @@ function hoist(node: ModuleNode, ctx: McdocBinderContext): void {
 	}
 
 	function nextAnonymousIndex(node: AstNode, ctx: McdocBinderContext): number {
-		const data = ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', ctx.moduleIdentifier).getData(
-			ModuleSymbolData.is,
+		const data = SymbolUtil.getCanonicalData(
+			ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', ctx.moduleIdentifier)
+				.heyGimmeDaSymbol(),
 		)
-		if (!data) {
+		if (!ModuleSymbolData.is(data)) {
 			throw new Error(`No symbol data for module '${ctx.moduleIdentifier}'`)
 		}
 
@@ -312,7 +317,7 @@ function bindTypeParamBlock(
 ): void {
 	// Type parameters are added as local symbols on the type alias AST node.
 	// Thus we create a new local scope on the type alias statement node first.
-	node.locals = Object.create(null)
+	node.locals = LocalSymbol.createTable()
 
 	// They are also added to the type definition.
 	data.typeDef = { kind: 'template', child: data.typeDef, typeParams: [] }
@@ -322,13 +327,20 @@ function bindTypeParamBlock(
 		const { identifier: paramIdentifier } = TypeParamNode.destruct(param)
 		if (paramIdentifier.value) {
 			// Add the type parameter as a local symbol.
-			const paramPath = `${ctx.moduleIdentifier}::${paramIdentifier.value}`
-			ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', paramPath).ifDeclared((symbol) =>
-				reportDuplicatedDeclaration(ctx, symbol, paramIdentifier)
-			).elseEnter({
-				data: { visibility: SymbolVisibility.Block },
-				usage: { type: 'declaration', node: paramIdentifier, fullRange: param },
-			})
+			const paramPath = memberPath(ctx, paramIdentifier.value)
+			ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', paramPath)
+				.ifDeclared((symbol) => reportDuplicatedDeclaration(ctx, symbol, paramIdentifier))
+				.else(() => {
+					LocalSymbol.queryInsideScope(
+						ctx.symbols,
+						{ doc: ctx.doc, node },
+						LocalSymbolVisibility.Block,
+						'mcdoc',
+						paramPath,
+					).enter({
+						usage: { type: 'declaration', node: paramIdentifier, fullRange: param },
+					})
+				})
 
 			// Also add it to the type definition.
 			data.typeDef.typeParams.push({ path: paramPath })
@@ -466,7 +478,11 @@ async function bindPath(node: PathNode, ctx: McdocBinderContext): Promise<void> 
 			await ctx.ensureBindingStarted(referencedModuleUri)
 		}
 
-		ctx.symbols.query({ doc: ctx.doc, node: identNode }, 'mcdoc', pathArrayToString(identifiers))
+		ctx.symbols.query(
+			{ doc: ctx.doc, node: identNode },
+			'mcdoc',
+			pathArrayToString(identifiers),
+		)
 			.ifDeclared((_, query) =>
 				query.enter({
 					usage: {
@@ -591,6 +607,27 @@ async function bindUseStatement(node: UseStatementNode, ctx: McdocBinderContext)
 
 export function registerMcdocBinders(meta: MetaRegistry) {
 	meta.registerBinder<ModuleNode>('mcdoc:module', fileModule)
+	// embedded definitions resolve paths from the root
+	meta.registerBinder<PathNode>(
+		'mcdoc:path',
+		AsyncBinder.create(async (node, ctx) => {
+			if (node.children.length === 1) {
+				const rootUri = identifierToUri('::', ctx)
+				if (rootUri) {
+					await ctx.ensureBindingStarted(rootUri)
+				}
+			}
+			await bindPath(node, { ...ctx, moduleIdentifier: '::' })
+		}),
+	)
+	meta.registerCustom(
+		'mcdoc:type_converter',
+		'embedded',
+		(node: AstNode, ctx: BinderContext) =>
+			TypeNode.is(node)
+				? convertType(node, { ...ctx, moduleIdentifier: '::', isHoisting: true })
+				: undefined,
+	)
 }
 
 function reportDuplicatedDeclaration(
@@ -629,7 +666,7 @@ function* resolvePathByStep(
 	}
 > {
 	const { children, isAbsolute } = PathNode.destruct(path)
-	let identifiers: string[] = isAbsolute ? [] : pathStringToArray(ctx.moduleIdentifier)
+	let identifiers: string[] = isAbsolute ? [] : [...identifierToSeg(ctx.moduleIdentifier)]
 	for (const [i, child] of children.entries()) {
 		const indexRight = children.length - 1 - i
 		switch (child.type) {
@@ -679,13 +716,15 @@ function resolvePath(
 	return [...resolvePathByStep(path, ctx, options)].at(-1)?.identifiers
 }
 
-function identifierToUri(module: string, ctx: McdocBinderContext): string | undefined {
-	return ctx.symbols.global.mcdoc?.[module]?.definition?.[0]?.uri
+function identifierToUri(module: string, ctx: BinderContext): string | undefined {
+	return ctx.symbols.storage.global.mcdoc?.[module]?.scopes?.public?.[0]?.usages.definition?.[0]
+		?.uri
 }
 
 function uriToIdentifier(uri: string, ctx: CheckerContext): string | undefined {
-	return Object.values(ctx.symbols.global.mcdoc ?? {}).find((symbol) => {
-		return (symbol.subcategory === 'module' && symbol.definition?.some((loc) => loc.uri === uri))
+	return ctx.symbols.getSymbolsInFile(uri).find((symbol) => {
+		return (symbol.category === 'mcdoc' && symbol.subcategory === 'module'
+			&& symbol.scopes?.public?.[0]?.usages.definition?.some((loc) => loc.uri === uri))
 	})?.identifier
 }
 
@@ -695,11 +734,8 @@ function pathArrayToString(path: readonly string[] | undefined): string | undefi
 	return path ? `::${path.join('::')}` : undefined
 }
 
-function pathStringToArray(path: string): string[] {
-	if (!path.startsWith('::')) {
-		throw new Error('Only absolute paths are supported')
-	}
-	return path.slice(2).split('::')
+function memberPath(ctx: McdocBinderContext, name: string): string {
+	return ctx.moduleIdentifier === '::' ? `::${name}` : `${ctx.moduleIdentifier}::${name}`
 }
 
 function convertType(node: TypeNode, ctx: McdocBinderContext): McdocType {
@@ -856,14 +892,14 @@ function convertEnum(node: EnumNode, ctx: McdocBinderContext): McdocType {
 	if (identifier && !ctx.isHoisting) {
 		return wrapType(node, {
 			kind: 'reference',
-			path: `${ctx.moduleIdentifier}::${identifier.value}`,
+			path: memberPath(ctx, identifier.value),
 		}, ctx)
 	}
 
 	// Shortcut if the typeDef has been added to the enum symbol.
-	const symbol = identifier?.symbol ?? node.symbol
-	if (symbol && TypeDefSymbolData.is(symbol.data) && symbol.data.typeDef.kind === 'enum') {
-		return symbol.data.typeDef
+	const data = SymbolUtil.getCanonicalData(identifier?.symbol ?? node.symbol)
+	if (TypeDefSymbolData.is(data) && data.typeDef.kind === 'enum') {
+		return data.typeDef
 	}
 
 	switch (enumKind) {
@@ -1037,14 +1073,14 @@ function convertStruct(node: StructNode, ctx: McdocBinderContext): McdocType {
 	if (identifier && !ctx.isHoisting) {
 		return wrapType(node, {
 			kind: 'reference',
-			path: `${ctx.moduleIdentifier}::${identifier.value}`,
+			path: memberPath(ctx, identifier.value),
 		}, ctx)
 	}
 
 	// Shortcut if the typeDef has been added to the struct symbol.
-	const symbol = identifier?.symbol ?? node.symbol
-	if (symbol && TypeDefSymbolData.is(symbol.data) && symbol.data.typeDef.kind === 'struct') {
-		return symbol.data.typeDef
+	const data = SymbolUtil.getCanonicalData(identifier?.symbol ?? node.symbol)
+	if (TypeDefSymbolData.is(data) && data.typeDef.kind === 'struct') {
+		return data.typeDef
 	}
 
 	return wrapType(node, { kind: 'struct', fields: convertStructBlock(block, ctx) }, ctx)

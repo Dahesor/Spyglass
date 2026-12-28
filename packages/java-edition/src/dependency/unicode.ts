@@ -165,8 +165,7 @@ export function unicodeSymbolRegistrar(data: UnicodeData): core.SymbolRegistrar 
 								lowercase: name,
 							},
 						},
-						// Add a dummy definition so the per-name symbols aren't
-						// trimmed by `SymbolUtil.trim()` during binder passes.
+						// Add a dummy definition so the per-name symbols aren't trimmed
 						usage: { type: 'definition' },
 					})
 			}

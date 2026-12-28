@@ -127,15 +127,19 @@ export function documentSymbols(
 	hierarchicalSupport: boolean | undefined,
 	supportedKinds: ls.SymbolKind[] = [],
 ): ls.DocumentSymbol[] {
-	return Object.values(map).map((s) =>
+	return documentSymbolsFromSymbols(Object.values(map), doc, hierarchicalSupport, supportedKinds)
+}
+
+export function documentSymbolsFromSymbols(
+	symbols: core.Symbol[],
+	doc: TextDocument,
+	hierarchicalSupport: boolean | undefined,
+	supportedKinds: ls.SymbolKind[] = [],
+): ls.DocumentSymbol[] {
+	return symbols.map((s) =>
 		[
 			s,
-			[
-				...(s.declaration ?? []),
-				...(s.definition ?? []),
-				...(s.implementation ?? []),
-				...(s.typeDefinition ?? []),
-			].find((l) => l.uri === doc.uri),
+			firstSymbolLocation(s, doc.uri),
 		] as const
 	).filter(([s, l]) => !!l && s.identifier).map(([s, l]) =>
 		documentSymbol(s, l!, doc, hierarchicalSupport, supportedKinds)
@@ -231,7 +235,7 @@ export function completionItem(
 		detail: completion.detail,
 		documentation: completion.documentation ? markupContent(completion.documentation) : undefined,
 		filterText: completion.filterText,
-		sortText: completion.sortText,
+		sortText: `${completion.deprecated ? '1' : '0'}${completion.sortText ?? completion.label}`,
 		textEdit,
 		insertTextFormat: InsertTextFormat.Snippet,
 		insertTextMode: ls.InsertTextMode.adjustIndentation,
@@ -383,6 +387,22 @@ export function symbolInformation(
 	}
 }
 
+function firstSymbolLocation(symbol: core.Symbol, uri?: string): core.SymbolLocation | undefined {
+	for (const owner of core.SymbolUtil.allUsageContainers(symbol)) {
+		for (
+			const type of ['declaration', 'definition', 'implementation', 'typeDefinition'] as const
+		) {
+			const location = uri === undefined
+				? owner[type]?.[0]
+				: owner[type]?.find(l => l.uri === uri)
+			if (location) {
+				return location
+			}
+		}
+	}
+	return undefined
+}
+
 export function symbolInformationArray(
 	map: core.SymbolMap = {},
 	query: string,
@@ -391,14 +411,9 @@ export function symbolInformationArray(
 	return Object.values(map).filter((s) => s.identifier.includes(query)).map((s) =>
 		[
 			s,
-			[
-				...(s.declaration ?? []),
-				...(s.definition ?? []),
-				...(s.implementation ?? []),
-				...(s.typeDefinition ?? []),
-			][0],
+			firstSymbolLocation(s),
 		] as const
-	).filter(([_s, l]) => !!l).map(([s, l]) => symbolInformation(s, l, supportedKinds))
+	).filter(([_s, l]) => !!l).map(([s, l]) => symbolInformation(s, l!, supportedKinds))
 }
 
 export function symbolInformationArrayFromTable(

@@ -25,7 +25,8 @@ import type { CompleterContext, MetaRegistry } from '../../service/index.js'
 import { LinterConfigValue } from '../../service/index.js'
 import type { RangeLike } from '../../source/index.js'
 import { Range } from '../../source/index.js'
-import { SymbolUtil } from '../../symbol/index.js'
+import type { SymbolIsotope, SymbolView } from '../../symbol/index.js'
+import { Isotope, LocalSymbol, SymbolUtil } from '../../symbol/index.js'
 import type { ColorTokenType } from '../colorizer/index.js'
 import type { Completer } from './Completer.js'
 import { CompletionItem, CompletionKind } from './Completer.js'
@@ -172,87 +173,115 @@ export const resourceLocation: Completer<ResourceLocationNode> = (node, ctx) => 
 	const includeEmptyNamespace = !node.options.requireCanonical && node.namespace === ''
 	const includeDefaultNamespace = node.options.requireCanonical || config?.ruleValue !== true
 	const excludeDefaultNamespace = !node.options.requireCanonical && config?.ruleValue !== false
+	const defaultPrefix = ResourceLocation.DefaultNamespace + ResourceLocation.NamespacePathSep
+	const items: CompletionItem[] = []
+	let thisKey: string | undefined
 
-	const getPool = (category: string) => {
-		const symbols = ctx.symbols.getVisibleSymbols(category, ctx.doc.uri)
-		const declarations = Object.entries(symbols).flatMap(([key, symbol]) =>
-			SymbolUtil.isDeclared(symbol) ? [key] : []
-		)
-		return optimizePool(declarations)
-	}
-	const optimizePool = (pool: readonly string[]) => {
-		const defaultNsPrefix = ResourceLocation.DefaultNamespace + ResourceLocation.NamespacePathSep
-		const defaultNsIds: string[] = []
-		const otherIds: string[] = []
-		for (const id of filterPool(pool)) {
-			if (id.startsWith(defaultNsPrefix)) {
-				defaultNsIds.push(id)
-			} else {
-				otherIds.push(id)
-			}
-		}
-		const ans = [
-			...otherIds,
-			...(includeDefaultNamespace ? defaultNsIds : []),
-			...(excludeDefaultNamespace
-				? defaultNsIds.map((id) => id.slice(defaultNsPrefix.length))
-				: []),
-			...(includeEmptyNamespace
-				? defaultNsIds.map((id) => id.slice(ResourceLocation.DefaultNamespace.length))
-				: []),
-		]
-		if (node.options.namespacePathSep === '.') {
-			return ans.map((v) => v.replace(ResourceLocation.NamespacePathSep, '.'))
-		}
-		return ans
-	}
-	const filterPool = (pool: readonly string[]) => {
-		if (!node.options.implicitPath) {
-			return pool
-		}
-		const ans = []
-		for (const id of pool) {
-			const sep = id.indexOf(ResourceLocation.NamespacePathSep)
-			const path = id.slice(sep + 1)
-			if (path.startsWith(node.options.implicitPath)) {
-				ans.push(id.slice(0, sep + 1) + path.slice(node.options.implicitPath.length))
-			}
-		}
-		return ans
-	}
-
-	const pool = node.options.pool
-		? optimizePool(node.options.pool)
-		: [
-			...(!node.options.requireTag
-				? getPool(node.options.category)
-				: []),
-			...(node.options.allowTag
-				? getPool(`tag/${node.options.category}`).map((v) =>
-					`${ResourceLocation.TagPrefix}${v}`
-				)
-				: []),
-		]
-
-	const items = pool.map((v) => CompletionItem.create(v, node, { kind: CompletionKind.Function }))
-
-	if (node.options.category) {
-		const symbols = ctx.symbols.getVisibleSymbols(node.options.category, ctx.doc.uri)
-		const thisKey = Object.entries(symbols).flatMap(([key, symbol]) => {
-			if ((symbol.declaration?.[0] ?? symbol.definition?.[0])?.uri === ctx.doc.uri) {
-				return [key]
-			}
-			return []
-		})
-		if (thisKey.length > 0) {
-			items.push(
-				CompletionItem.create('THIS', node, {
-					kind: CompletionKind.Snippet,
-					insertText: thisKey[0],
-					detail: thisKey[0],
-				}),
+	/** Add completions for the provided category */
+	const appendCompletions = (category: string | undefined, tag = false) => {
+		const canonical: CompletionItem[] = []
+		const short: CompletionItem[] = []
+		const empty: CompletionItem[] = []
+		const append = (
+			target: CompletionItem[],
+			id: string,
+			symbol?: SymbolIsotope | LocalSymbol,
+		) => {
+			const label = node.options.namespacePathSep === '.'
+				? id.replace(ResourceLocation.NamespacePathSep, '.')
+				: id
+			const item = CompletionItem.create(
+				tag ? ResourceLocation.TagPrefix + label : label,
+				node,
+				{
+					kind: CompletionKind.Function,
+					documentation: symbol?.desc,
+				},
 			)
+			if (symbol?.deprecated) {
+				item.deprecated = true
+			}
+			target.push(item)
 		}
+		const symbols = category === undefined ? undefined : ctx.symbols.getScopedSymbols(category, {
+			doc: ctx.doc,
+			node: node as ResourceLocationNode,
+		})
+		for (const key of symbols ? Object.keys(symbols) : node.options.pool ?? []) {
+			let symbol: SymbolIsotope | LocalSymbol | undefined
+			if (symbols) {
+				const raw = symbols[key]
+				symbol = LocalSymbol.is(raw)
+					? raw
+					: Isotope.selectIsotope(
+						raw,
+						ctx.doc.uri,
+						ctx.symbols.storage.resolveResourceLocation,
+					)
+				if (!symbol) {
+					continue
+				}
+				const usages = 'usages' in symbol ? symbol.usages : symbol
+				if (
+					!tag && thisKey === undefined
+					&& (usages.declaration?.[0] ?? usages.definition?.[0])?.uri === ctx.doc.uri
+				) {
+					thisKey = key
+				}
+				if (node.options.requireTag && !tag) {
+					if (thisKey !== undefined) {
+						break
+					}
+					continue
+				}
+				if (
+					!usages.declaration?.length && !usages.definition?.length
+					&& !usages.implementation?.length
+				) {
+					continue
+				}
+			}
+			let id = key
+			if (node.options.implicitPath) {
+				const start = key.indexOf(ResourceLocation.NamespacePathSep) + 1
+				if (!key.startsWith(node.options.implicitPath, start)) {
+					continue
+				}
+				id = key.slice(0, start) + key.slice(start + node.options.implicitPath.length)
+			}
+			if (!id.startsWith(defaultPrefix)) {
+				append(items, id, symbol)
+				continue
+			}
+			if (includeDefaultNamespace) {
+				append(canonical, id, symbol)
+			}
+			if (excludeDefaultNamespace) {
+				append(short, id.slice(defaultPrefix.length), symbol)
+			}
+			if (includeEmptyNamespace) {
+				append(empty, id.slice(ResourceLocation.DefaultNamespace.length), symbol)
+			}
+		}
+		for (const group of [canonical, short, empty]) {
+			for (const item of group) {
+				items.push(item)
+			}
+		}
+	}
+
+	appendCompletions(node.options.category)
+	if (node.options.allowTag) {
+		appendCompletions(`tag/${node.options.category}`, true)
+	}
+	if (thisKey !== undefined) {
+		items.push(
+			CompletionItem.create('THIS', node, {
+				kind: CompletionKind.Snippet,
+				insertText: thisKey,
+				detail: thisKey,
+			}),
+		)
 	}
 
 	return items
@@ -314,7 +343,6 @@ function tryGetUnicodeNameCompletion(
 	}
 	const partial = match[1]!
 	const replaceRange = Range.create(ctx.offset - partial.length, ctx.offset)
-
 	const map = ctx.symbols.getVisibleSymbols('unicode-name')
 	const items: CompletionItem[] = []
 	for (const [identifier, symbol] of Object.entries(map)) {
@@ -342,10 +370,30 @@ export function escapeString(value: string, quote?: Quote) {
 
 export const symbol: Completer<SymbolBaseNode> = (node, ctx) => {
 	const path = node.options.parentPath ?? []
-	const symbols = ctx.symbols.query(ctx.doc, node.options.category, ...path).visibleMembers
+	const symbols = ctx.symbols.getScopedSymbols(node.options.category, {
+		doc: ctx.doc,
+		node: node as SymbolBaseNode,
+	}, path)
 	return Object.entries(symbols)
-		.filter(([k, v]) => SymbolUtil.isDeclared(v))
-		.map(([k, v]) => CompletionItem.create(k, node, { kind: CompletionKind.Variable }))
+		.map(([k, v]) =>
+			[
+				k,
+				ctx.symbols.viewFromContext(v, ctx.doc.uri),
+			] as const
+		)
+		.filter((entry): entry is readonly [string, SymbolView] =>
+			!!entry[1] && SymbolUtil.isDeclared(entry[1])
+		)
+		.map(([k, v]) => {
+			const item = CompletionItem.create(k, node, {
+				kind: CompletionKind.Variable,
+				documentation: v.desc,
+			})
+			if (v.deprecated) {
+				item.deprecated = true
+			}
+			return item
+		})
 }
 
 export function registerCompleters(meta: MetaRegistry) {

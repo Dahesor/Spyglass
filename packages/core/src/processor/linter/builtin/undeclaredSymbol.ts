@@ -6,21 +6,40 @@ import type { LinterContext } from '../../../service/index.js'
 import { LinterSeverity, SymbolLinterConfig as Config } from '../../../service/index.js'
 import type { LanguageErrorInfo } from '../../../source/LanguageError.js'
 import type { Symbol } from '../../../symbol/index.js'
-import { SymbolUtil, SymbolVisibility } from '../../../symbol/index.js'
+import { LocalSymbol, LocalSymbolVisibility, SymbolUtil } from '../../../symbol/index.js'
 import type { Linter } from '../Linter.js'
 
 export const undeclaredSymbol: Linter<AstNode> = (node, ctx) => {
-	if (!node.symbol || SymbolUtil.isDeclared(node.symbol)) {
+	const resolvedSymbol = ctx.symbols.resolveAlias(node.symbol)
+	if (
+		!node.symbol
+		|| ctx.symbols.hasNoAccessToFileSymbol(
+			resolvedSymbol,
+			ctx.doc.uri,
+		)
+		|| SymbolUtil.isDeclared(
+			ctx.symbols.viewFromContext(resolvedSymbol, ctx.doc.uri),
+		)
+	) {
 		return
 	}
 	const action = getAction(ctx.ruleValue as Config, node.symbol, ctx)
 	if (Config.Action.isDeclare(action)) {
-		ctx.symbols.query({ doc: ctx.doc, node }, node.symbol.category, ...node.symbol.path).amend({
-			data: { visibility: getVisibility(action.declare) },
+		const visibility = getVisibility(action.declare)
+		const query = visibility === undefined
+			? ctx.symbols.query(ctx.doc, node.symbol.category, ...node.symbol.path)
+			: LocalSymbol.queryInsideScope(
+				ctx.symbols,
+				{ doc: ctx.doc, node },
+				visibility,
+				node.symbol.category,
+				...node.symbol.path,
+			)
+		query.enter({
 			usage: { type: 'declaration', node },
 		})
 	}
-	if (Config.Action.isReport(action)) {
+	if (!ctx.isDependency && Config.Action.isReport(action)) {
 		const info: LanguageErrorInfo = {}
 		const uriBuilder = ctx.meta.getUriBuilder(node.symbol.category)
 		if (uriBuilder) {
@@ -118,13 +137,13 @@ function getAction(
 
 function getVisibility(
 	input: Exclude<Config.DeclareAction['declare'], undefined>,
-): SymbolVisibility {
+): LocalSymbolVisibility | undefined {
 	switch (input) {
 		case 'block':
-			return SymbolVisibility.Block
+			return LocalSymbolVisibility.Block
 		case 'file':
-			return SymbolVisibility.File
+			return LocalSymbolVisibility.File
 		case 'public':
-			return SymbolVisibility.Public
+			return undefined
 	}
 }

@@ -28,7 +28,7 @@ export function attempt<N extends AstNode>(
 	const tempCtx: BinderContext = {
 		...ctx,
 		err: new ErrorReporter(ctx.err.source),
-		symbols: ctx.symbols.clone(),
+		symbols: ctx.symbols.cloneDelayed(),
 	}
 
 	const processAfterBinder = () => {
@@ -149,13 +149,20 @@ export const resourceLocation = SyncBinder.create<ResourceLocationNode>((node, c
 			+ sanitizedRaw.substring(sepIndex + 1)
 	}
 	if (node.options.category) {
-		ctx.symbols.query(
-			ctx.doc,
-			node.isTag ? `tag/${node.options.category}` : node.options.category,
-			sanitizedRaw,
-		).enter({
-			usage: { type: node.options.usageType, node, accessType: node.options.accessType },
-		})
+		ctx.symbols
+			.query(
+				{ doc: ctx.doc, node },
+				node.isTag ? `tag/${node.options.category}` : node.options.category,
+				sanitizedRaw,
+			)
+			.enter({
+				usage: {
+					type: node.options.usageType,
+					node,
+					accessType: node.options.accessType,
+					followDocScope: true,
+				},
+			})
 	}
 	if (node.options.pool && !node.options.allowUnknown) {
 		if (!node.options.pool.includes(sanitizedRaw)) {
@@ -168,10 +175,16 @@ export const resourceLocation = SyncBinder.create<ResourceLocationNode>((node, c
 export const symbol = SyncBinder.create<SymbolBaseNode>((node, ctx) => {
 	if (node.value) {
 		const path = node.options.parentPath ? [...node.options.parentPath, node.value] : [node.value]
-		ctx.symbols.query(ctx.doc, node.options.category, ...path).enter({
-			data: { subcategory: node.options.subcategory },
-			usage: { type: node.options.usageType, node, accessType: node.options.accessType },
-		})
+		ctx.symbols.query({ doc: ctx.doc, node }, node.options.category, ...path)
+			.enter({
+				data: { subcategory: node.options.subcategory },
+				usage: {
+					type: node.options.usageType,
+					node,
+					accessType: node.options.accessType,
+					followDocScope: true,
+				},
+			})
 	}
 })
 

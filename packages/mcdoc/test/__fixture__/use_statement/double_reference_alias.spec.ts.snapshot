@@ -4,97 +4,116 @@ exports[`mcdoc __fixture__ > use statement/double reference alias 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "definition": [
-          {
-            "uri": "file:///test.mcdoc",
-            "range": {
-              "start": 0,
-              "end": 0
-            },
-            "posRange": {
-              "start": {
-                "line": 0,
-                "character": 0
-              },
-              "end": {
-                "line": 0,
-                "character": 0
-              }
-            },
-            "contributor": "uri_binder"
-          }
-        ],
         "data": {
           "nextAnonymousIndex": 0
         },
-        "reference": [
-          {
-            "uri": "file:///test.mcdoc",
-            "range": {
-              "start": 22,
-              "end": 26
-            },
-            "posRange": {
-              "start": {
-                "line": 1,
-                "character": 6
+        "scopes": {
+          "public": [
+            {
+              "identifier": "regular",
+              "source": 3,
+              "scope": 3,
+              "origin": {
+                "uri": "file:///test.mcdoc",
+                "contributor": "binder"
               },
-              "end": {
-                "line": 1,
-                "character": 10
-              }
-            },
-            "fullRange": {
-              "start": 22,
-              "end": 33
-            },
-            "fullPosRange": {
-              "start": {
-                "line": 1,
-                "character": 6
+              "data": {
+                "nextAnonymousIndex": 0
               },
-              "end": {
-                "line": 1,
-                "character": 17
+              "usages": {
+                "definition": [
+                  {
+                    "uri": "file:///test.mcdoc",
+                    "range": {
+                      "start": 0,
+                      "end": 0
+                    },
+                    "posRange": {
+                      "start": {
+                        "line": 0,
+                        "character": 0
+                      },
+                      "end": {
+                        "line": 0,
+                        "character": 0
+                      }
+                    },
+                    "contributor": "uri_binder",
+                    "isotopeIdentifier": "regular"
+                  }
+                ],
+                "reference": [
+                  {
+                    "uri": "file:///test.mcdoc",
+                    "range": {
+                      "start": 22,
+                      "end": 26
+                    },
+                    "posRange": {
+                      "start": {
+                        "line": 1,
+                        "character": 6
+                      },
+                      "end": {
+                        "line": 1,
+                        "character": 10
+                      }
+                    },
+                    "fullRange": {
+                      "start": 22,
+                      "end": 33
+                    },
+                    "fullPosRange": {
+                      "start": {
+                        "line": 1,
+                        "character": 6
+                      },
+                      "end": {
+                        "line": 1,
+                        "character": 17
+                      }
+                    },
+                    "contributor": "binder",
+                    "skipRenaming": false
+                  },
+                  {
+                    "uri": "file:///test.mcdoc",
+                    "range": {
+                      "start": 49,
+                      "end": 53
+                    },
+                    "posRange": {
+                      "start": {
+                        "line": 2,
+                        "character": 6
+                      },
+                      "end": {
+                        "line": 2,
+                        "character": 10
+                      }
+                    },
+                    "fullRange": {
+                      "start": 49,
+                      "end": 60
+                    },
+                    "fullPosRange": {
+                      "start": {
+                        "line": 2,
+                        "character": 6
+                      },
+                      "end": {
+                        "line": 2,
+                        "character": 17
+                      }
+                    },
+                    "contributor": "binder",
+                    "skipRenaming": false
+                  }
+                ]
               }
-            },
-            "contributor": "binder",
-            "skipRenaming": false
-          },
-          {
-            "uri": "file:///test.mcdoc",
-            "range": {
-              "start": 49,
-              "end": 53
-            },
-            "posRange": {
-              "start": {
-                "line": 2,
-                "character": 6
-              },
-              "end": {
-                "line": 2,
-                "character": 10
-              }
-            },
-            "fullRange": {
-              "start": 49,
-              "end": 60
-            },
-            "fullPosRange": {
-              "start": {
-                "line": 2,
-                "character": 6
-              },
-              "end": {
-                "line": 2,
-                "character": 17
-              }
-            },
-            "contributor": "binder",
-            "skipRenaming": false
-          }
-        ]
+            }
+          ]
+        }
       },
       "::test::Used0": {
         "data": {
@@ -104,108 +123,130 @@ exports[`mcdoc __fixture__ > use statement/double reference alias 1`] = `
           }
         },
         "subcategory": "struct",
-        "definition": [
-          {
-            "uri": "file:///test.mcdoc",
-            "range": {
-              "start": 7,
-              "end": 12
-            },
-            "posRange": {
-              "start": {
-                "line": 0,
-                "character": 7
+        "scopes": {
+          "public": [
+            {
+              "identifier": "regular",
+              "source": 3,
+              "scope": 3,
+              "origin": {
+                "uri": "file:///test.mcdoc",
+                "contributor": "binder"
               },
-              "end": {
-                "line": 0,
-                "character": 12
-              }
-            },
-            "fullRange": {
-              "start": 0,
-              "end": 16
-            },
-            "fullPosRange": {
-              "start": {
-                "line": 0,
-                "character": 0
+              "data": {
+                "typeDef": {
+                  "kind": "struct",
+                  "fields": []
+                }
               },
-              "end": {
-                "line": 1,
-                "character": 0
+              "usages": {
+                "definition": [
+                  {
+                    "uri": "file:///test.mcdoc",
+                    "range": {
+                      "start": 7,
+                      "end": 12
+                    },
+                    "posRange": {
+                      "start": {
+                        "line": 0,
+                        "character": 7
+                      },
+                      "end": {
+                        "line": 0,
+                        "character": 12
+                      }
+                    },
+                    "fullRange": {
+                      "start": 0,
+                      "end": 16
+                    },
+                    "fullPosRange": {
+                      "start": {
+                        "line": 0,
+                        "character": 0
+                      },
+                      "end": {
+                        "line": 1,
+                        "character": 0
+                      }
+                    },
+                    "contributor": "binder",
+                    "isotopeIdentifier": "regular"
+                  }
+                ],
+                "reference": [
+                  {
+                    "uri": "file:///test.mcdoc",
+                    "range": {
+                      "start": 28,
+                      "end": 33
+                    },
+                    "posRange": {
+                      "start": {
+                        "line": 1,
+                        "character": 12
+                      },
+                      "end": {
+                        "line": 1,
+                        "character": 17
+                      }
+                    },
+                    "fullRange": {
+                      "start": 22,
+                      "end": 33
+                    },
+                    "fullPosRange": {
+                      "start": {
+                        "line": 1,
+                        "character": 6
+                      },
+                      "end": {
+                        "line": 1,
+                        "character": 17
+                      }
+                    },
+                    "contributor": "binder",
+                    "skipRenaming": false
+                  },
+                  {
+                    "uri": "file:///test.mcdoc",
+                    "range": {
+                      "start": 55,
+                      "end": 60
+                    },
+                    "posRange": {
+                      "start": {
+                        "line": 2,
+                        "character": 12
+                      },
+                      "end": {
+                        "line": 2,
+                        "character": 17
+                      }
+                    },
+                    "fullRange": {
+                      "start": 49,
+                      "end": 60
+                    },
+                    "fullPosRange": {
+                      "start": {
+                        "line": 2,
+                        "character": 6
+                      },
+                      "end": {
+                        "line": 2,
+                        "character": 17
+                      }
+                    },
+                    "contributor": "binder",
+                    "skipRenaming": false
+                  }
+                ]
               }
-            },
-            "contributor": "binder"
-          }
-        ],
-        "reference": [
-          {
-            "uri": "file:///test.mcdoc",
-            "range": {
-              "start": 28,
-              "end": 33
-            },
-            "posRange": {
-              "start": {
-                "line": 1,
-                "character": 12
-              },
-              "end": {
-                "line": 1,
-                "character": 17
-              }
-            },
-            "fullRange": {
-              "start": 22,
-              "end": 33
-            },
-            "fullPosRange": {
-              "start": {
-                "line": 1,
-                "character": 6
-              },
-              "end": {
-                "line": 1,
-                "character": 17
-              }
-            },
-            "contributor": "binder",
-            "skipRenaming": false
-          },
-          {
-            "uri": "file:///test.mcdoc",
-            "range": {
-              "start": 55,
-              "end": 60
-            },
-            "posRange": {
-              "start": {
-                "line": 2,
-                "character": 12
-              },
-              "end": {
-                "line": 2,
-                "character": 17
-              }
-            },
-            "fullRange": {
-              "start": 49,
-              "end": 60
-            },
-            "fullPosRange": {
-              "start": {
-                "line": 2,
-                "character": 6
-              },
-              "end": {
-                "line": 2,
-                "character": 17
-              }
-            },
-            "contributor": "binder",
-            "skipRenaming": false
-          }
-        ]
+            }
+          ]
+        }
       }
     }
   },
@@ -426,19 +467,19 @@ exports[`mcdoc __fixture__ > use statement/double reference alias 1`] = `
       "locals": {
         "mcdoc": {
           "::test::Used1": {
+            "isLocal": true,
             "category": "mcdoc",
             "identifier": "::test::Used1",
             "path": [
               "::test::Used1"
             ],
-            "subcategory": "use_statement_binding",
-            "visibility": 1,
             "data": {
               "target": [
                 "test",
                 "Used0"
               ]
             },
+            "subcategory": "use_statement_binding",
             "definition": [
               {
                 "uri": "file:///test.mcdoc",
@@ -475,19 +516,19 @@ exports[`mcdoc __fixture__ > use statement/double reference alias 1`] = `
             ]
           },
           "::test::Used2": {
+            "isLocal": true,
             "category": "mcdoc",
             "identifier": "::test::Used2",
             "path": [
               "::test::Used2"
             ],
-            "subcategory": "use_statement_binding",
-            "visibility": 1,
             "data": {
               "target": [
                 "test",
                 "Used0"
               ]
             },
+            "subcategory": "use_statement_binding",
             "definition": [
               {
                 "uri": "file:///test.mcdoc",
