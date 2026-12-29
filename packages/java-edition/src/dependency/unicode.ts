@@ -260,11 +260,11 @@ export function getRangeData(
 		UnicodeDataUri,
 		UnicodeNameCategory,
 		`${toTitleCase(name)} `,
-	).symbol ?? ctx.symbols.query(
+	).symbolView ?? ctx.symbols.query(
 		UnicodeDataUri,
 		UnicodeNameCategory,
 		toTitleCase(name),
-	).symbol
+	).symbolView
 	const data = symbol?.data as UnicodeRangeSymbolData | undefined
 	return data?.range ? data : undefined
 }

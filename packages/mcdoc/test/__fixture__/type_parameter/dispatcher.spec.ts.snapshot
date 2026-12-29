@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > type parameter/dispatcher 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 2
-        },
         "scopes": {
           "public": [
             {
@@ -48,21 +45,6 @@ exports[`mcdoc __fixture__ > type parameter/dispatcher 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "field",
-                "type": {
-                  "kind": "reference",
-                  "path": "::test::T"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "field": {
@@ -171,27 +153,6 @@ exports[`mcdoc __fixture__ > type parameter/dispatcher 1`] = `
         }
       },
       "::test::Result": {
-        "data": {
-          "typeDef": {
-            "kind": "concrete",
-            "child": {
-              "kind": "dispatcher",
-              "parallelIndices": [
-                {
-                  "kind": "static",
-                  "value": "%fallback"
-                }
-              ],
-              "registry": "spyglassmc:test"
-            },
-            "typeArgs": [
-              {
-                "kind": "struct",
-                "fields": []
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -266,12 +227,6 @@ exports[`mcdoc __fixture__ > type parameter/dispatcher 1`] = `
         }
       },
       "::test::<anonymous 1>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [
@@ -389,29 +344,6 @@ exports[`mcdoc __fixture__ > type parameter/dispatcher 1`] = `
         },
         "members": {
           "%none": {
-            "data": {
-              "typeDef": {
-                "kind": "template",
-                "child": {
-                  "kind": "struct",
-                  "fields": [
-                    {
-                      "kind": "pair",
-                      "key": "field",
-                      "type": {
-                        "kind": "reference",
-                        "path": "::test::T"
-                      }
-                    }
-                  ]
-                },
-                "typeParams": [
-                  {
-                    "path": "::test::T"
-                  }
-                ]
-              }
-            },
             "scopes": {
               "public": [
                 {

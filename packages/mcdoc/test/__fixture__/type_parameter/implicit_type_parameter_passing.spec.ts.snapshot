@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > type parameter/implicit type parameter passing 1`] 
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,29 +45,6 @@ exports[`mcdoc __fixture__ > type parameter/implicit type parameter passing 1`] 
         }
       },
       "::test::Test1": {
-        "data": {
-          "typeDef": {
-            "kind": "template",
-            "child": {
-              "kind": "struct",
-              "fields": [
-                {
-                  "kind": "pair",
-                  "key": "value",
-                  "type": {
-                    "kind": "reference",
-                    "path": "::test::T"
-                  }
-                }
-              ]
-            },
-            "typeParams": [
-              {
-                "path": "::test::T"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -182,21 +156,6 @@ exports[`mcdoc __fixture__ > type parameter/implicit type parameter passing 1`] 
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "value",
-                "type": {
-                  "kind": "reference",
-                  "path": "::test::T"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "value": {
@@ -305,12 +264,6 @@ exports[`mcdoc __fixture__ > type parameter/implicit type parameter passing 1`] 
         }
       },
       "::test::Test2": {
-        "data": {
-          "typeDef": {
-            "kind": "reference",
-            "path": "::test::Test1"
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -405,24 +358,6 @@ exports[`mcdoc __fixture__ > type parameter/implicit type parameter passing 1`] 
         }
       },
       "::test::Result": {
-        "data": {
-          "typeDef": {
-            "kind": "concrete",
-            "child": {
-              "kind": "reference",
-              "path": "::test::Test2"
-            },
-            "typeArgs": [
-              {
-                "kind": "literal",
-                "value": {
-                  "kind": "boolean",
-                  "value": true
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

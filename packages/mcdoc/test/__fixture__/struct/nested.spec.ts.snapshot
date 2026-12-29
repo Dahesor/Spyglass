@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > struct/nested 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,30 +45,6 @@ exports[`mcdoc __fixture__ > struct/nested 1`] = `
         }
       },
       "::test::Nested": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "Child",
-                "type": {
-                  "kind": "struct",
-                  "fields": [
-                    {
-                      "kind": "pair",
-                      "key": "Grandchild",
-                      "type": {
-                        "kind": "struct",
-                        "fields": []
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "Child": {
@@ -203,21 +176,6 @@ exports[`mcdoc __fixture__ > struct/nested 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "Grandchild",
-                "type": {
-                  "kind": "struct",
-                  "fields": []
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "Grandchild": {
@@ -326,12 +284,6 @@ exports[`mcdoc __fixture__ > struct/nested 1`] = `
         }
       },
       "::test::NamedGrandchild": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

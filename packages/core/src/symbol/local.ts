@@ -17,6 +17,8 @@ export interface LocalSymbol extends SymbolBase, SymbolUsages {
 	isLocal: true
 	scopes?: never
 	unresolved?: never
+	blockedByParent?: never
+	data?: unknown
 	desc?: string
 	deprecated?: boolean
 }

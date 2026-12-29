@@ -29,12 +29,32 @@ interface PendingDocUsage {
 	location: SymbolLocation
 }
 
+const providerPriority: Record<SymbolIsotopeProvider, number> = {
+	[SymbolIsotopeProvider.Explicit]: 0,
+	[SymbolIsotopeProvider.Regular]: 1,
+	[SymbolIsotopeProvider.Builtin]: 2,
+	[SymbolIsotopeProvider.Imported]: 3,
+	[SymbolIsotopeProvider.Implicit]: 4,
+}
+
 function fileUsageKey(location: SymbolLocation, type: SymbolUsageType): string {
 	return JSON.stringify([location.uri, location.contributor, location.range, type])
 }
 
 /** Isotope storage, visibility and doc contribution reconciliation. */
 export namespace Isotope {
+	/** A blocked path cannot acquire an implicit provider or a queryable reference. */
+	function usageTarget(
+		service: SymbolService,
+		symbol: Symbol,
+		uri: string,
+	): SymbolUsages | undefined {
+		if (!service.areAncestorsVisible(symbol, uri)) {
+			return symbol.blockedByParent ??= {}
+		}
+		return selectIsotope(symbol, uri, service.storage.resolveResourceLocation)?.usages
+	}
+
 	/**
 	 * Amend the given symbol with the provided addition
 	 * @param symbol The symbol to be amended.
@@ -59,26 +79,29 @@ export namespace Isotope {
 
 		if (usage && !hasMetadata) {
 			const isReference = (usage.type ?? 'reference') === 'reference'
-			if (isReference || usage.followDocScope) {
-				const selected = selectIsotope(symbol, uri, service.storage.resolveResourceLocation)
-				if (selected || isReference) {
-					// A command can supply an implicit implementation. A bare reference never can.
+			if (isReference || (usage.type === 'implementation' && !usage.fromFile)) {
+				const owner = usageTarget(service, symbol, uri)
+				if (owner || isReference) {
+					const firstReference = !owner && !symbol.unresolved?.reference?.length
 					service.appendSymbolUsage(
 						symbol,
 						usage,
 						doc,
 						contributor,
-						selected?.usages ?? (symbol.unresolved ??= {}),
+						owner ?? (symbol.unresolved ??= {}),
 					)
+					if (firstReference && symbol.members && unresolvedOnly(symbol)) {
+						rebindMembers(service, symbol)
+					}
 					return
 				}
 			}
 		}
 		const source = addition.data?.source
-			?? (addition.usage?.fromDocDeclaration
-				? SymbolIsotopeProvider.DocBlock
-				: contributor?.startsWith('symbol_registrar/')
+			?? (contributor?.startsWith('symbol_registrar/')
 				? SymbolIsotopeProvider.Builtin
+				: !hasMetadata && (usage?.fromFile || usage?.type === 'implementation')
+				? SymbolIsotopeProvider.Implicit
 				: SymbolIsotopeProvider.Regular)
 		const identifier = symbol.category === 'mcdoc' || symbol.category === 'mcdoc/dispatcher'
 			? 'regular'
@@ -117,23 +140,35 @@ export namespace Isotope {
 		doc: TextDocument | string,
 		contributor: string | undefined,
 	): SymbolIsotope {
+		const wasRestricted = symbol.members && !selectIsotope(symbol, undefined)
 		const firstFileDefinition = !symbol.scopes && addition.usage?.fromFile
 		const isotope = upsertMetadata(symbol, identifier, addition.data)
 		const usage = addition.usage
 		const contributes = addition.data !== undefined
 			|| (usage?.type ?? 'reference') !== 'reference'
+		const owner = usage && !contributes
+			? usageTarget(service, symbol, typeof doc === 'string' ? doc : doc.uri)
+				?? (symbol.unresolved ??= {})
+			: isotope.usages
 		service.appendSymbolUsage(
 			symbol,
 			usage,
 			doc,
 			contributor,
-			isotope.usages,
+			owner,
 			contributes ? identifier : undefined,
 		)
-		if (usage?.fromDocDeclaration || (usage?.fromFile && !firstFileDefinition)) {
+		if (
+			(isotope.source === SymbolIsotopeProvider.Explicit
+				&& (addition.data || usage?.type === 'declaration'))
+			|| (usage?.fromFile && !firstFileDefinition)
+		) {
 			reconcileDocUsages(service, symbol)
 		} else if (addition.data) {
 			rebindReferences(service, symbol)
+		}
+		if (symbol.members && (wasRestricted || !selectIsotope(symbol, undefined))) {
+			rebindMembers(service, symbol)
 		}
 		return isotope
 	}
@@ -201,18 +236,10 @@ export namespace Isotope {
 				...metadata
 			} = data ?? {}
 			Object.assign(isotope, metadata)
-			const priority = (source: SymbolIsotopeProvider) =>
-				source === SymbolIsotopeProvider.DocBlock
-					? 0
-					: source === SymbolIsotopeProvider.Regular
-					? 1
-					: source === SymbolIsotopeProvider.Builtin
-					? 2
-					: 3
 			if (needsSorting && isotopeContainer.length > 1) {
 				isotopeContainer.sort((a, b) =>
 					(b.overrideLevel ?? 0) - (a.overrideLevel ?? 0)
-					|| priority(a.source) - priority(b.source)
+					|| providerPriority[a.source] - providerPriority[b.source]
 				)
 			}
 		} // Case: Restricted scoped isotopes
@@ -234,6 +261,16 @@ export namespace Isotope {
 			: undefined
 	}
 
+	function trimPendingUsages(symbol: Symbol): void {
+		if (!symbol.unresolved?.reference?.length) {
+			delete symbol.unresolved
+		}
+		const blocked = symbol.blockedByParent
+		if (blocked && !blocked.reference?.length && !blocked.implementation?.length) {
+			delete symbol.blockedByParent
+		}
+	}
+
 	/**
 	 * A reference belongs to its document. Its containing usage list is just the current
 	 * resolution, so moving it between lists leaves the location index unchanged.
@@ -245,7 +282,7 @@ export namespace Isotope {
 	): void {
 		// Reordering providers in a shared global pool cannot move any references.
 		if (
-			owners.length === 1 && !symbol.scopes?.restricted?.length
+			!symbol.parentSymbol && owners.length === 1 && !symbol.scopes?.restricted?.length
 			&& owners[0] === selectIsotope(symbol, undefined)?.usages
 		) {
 			return
@@ -260,12 +297,7 @@ export namespace Isotope {
 				if (location.importedFrom !== undefined || location.isotopeIdentifier !== undefined) {
 					return true
 				}
-				const selected = selectIsotope(
-					symbol,
-					location.uri,
-					service.storage.resolveResourceLocation,
-				)
-				const target = selected?.usages ?? (symbol.unresolved ??= {})
+				const target = usageTarget(service, symbol, location.uri) ?? (symbol.unresolved ??= {})
 				if (target === owner) {
 					return true
 				}
@@ -280,24 +312,60 @@ export namespace Isotope {
 		for (const [target, references] of moved) {
 			target.reference = target.reference?.concat(references) ?? references
 		}
-		if (!symbol.unresolved?.reference?.length) {
-			delete symbol.unresolved
+		trimPendingUsages(symbol)
+	}
+
+	/** An ancestor's access rules can change without any edits to the member itself. */
+	export function rebindMembers(service: SymbolService, symbol: Symbol): void {
+		if (symbol.members) {
+			for (const member of Object.values(symbol.members)) {
+				rebindContextualUsages(service, member)
+				rebindMembers(service, member)
+			}
 		}
 	}
 
-	/** Resolve file definitions and command implementations before routing references. */
+	/** An import can affect existing members even if the dependency exports only the parent. */
+	export function rebindAfterImport(service: SymbolService, symbol: Symbol): void {
+		rebindContextualUsages(service, symbol)
+		rebindMembers(service, symbol)
+	}
+
+	function rebindContextualUsages(service: SymbolService, symbol: Symbol): void {
+		const owners = allDistinctUsages(symbol)
+		const commands = collectDocUsages(symbol, owners, false)
+		if (!commands.length) {
+			rebindReferences(service, symbol, owners)
+			return
+		}
+		reconcileUsages(service, symbol, owners, commands, [])
+	}
+
+	/**
+	 * Reassign usages after a declaration, file definition, or provider changes.
+	 */
 	export function reconcileDocUsages(
 		service: SymbolService,
 		symbol: Symbol,
 		usageContainers = allDistinctUsages(symbol),
 	): void {
-		const publicUsages = symbol.scopes?.public?.[0]?.usages
 		const declarations = allIsotopesOf(symbol).filter(isotope =>
-			isotope.source === SymbolIsotopeProvider.DocBlock
+			isotope.source === SymbolIsotopeProvider.Explicit
 		)
-		const pending = collectDocUsages(usageContainers)
+		const pending = collectDocUsages(symbol, usageContainers, true)
+		reconcileUsages(service, symbol, usageContainers, pending, declarations)
+	}
+
+	function reconcileUsages(
+		service: SymbolService,
+		symbol: Symbol,
+		usageContainers: SymbolUsages[],
+		pending: PendingDocUsage[],
+		declarations: SymbolIsotope[],
+	): void {
 		if (pending.length) {
-			removeImplicitFileMetadata(service, symbol, declarations, pending)
+			const publicUsages = symbol.scopes?.public?.[0]?.usages
+			removeImplicitMetadata(symbol, declarations, pending)
 			reassignDocUsages(service, symbol, declarations, pending, publicUsages)
 		}
 		rebindReferences(service, symbol, usageContainers)
@@ -326,18 +394,34 @@ export namespace Isotope {
 
 	// #region  reconcileDocUsage process functions
 
-	function collectDocUsages(usageContainers: SymbolUsages[]): PendingDocUsage[] {
+	function isReassignableImpl(symbol: Symbol, location: SymbolLocation): boolean {
+		const id = location.isotopeIdentifier
+		return id === undefined
+			|| !!symbol.scopes?.public?.some(isotope =>
+				isotope.identifier === id && isotope.source === SymbolIsotopeProvider.Implicit
+			)
+	}
+
+	function collectDocUsages(
+		symbol: Symbol,
+		usageContainers: SymbolUsages[],
+		includeFiles: boolean,
+	): PendingDocUsage[] {
 		const pending: PendingDocUsage[] = []
+		const types: readonly SymbolUsageType[] = includeFiles ? SymbolUsageTypes : ['implementation']
 		for (const usages of usageContainers) {
-			for (const type of SymbolUsageTypes) {
+			for (const type of types) {
 				if (type === 'reference' || !usages[type]?.length) {
 					continue
 				}
 				usages[type] = usages[type]?.filter(location => {
-					if (
-						location.importedFrom !== undefined
-						|| (!location.fromFile && !location.followDocScope)
-					) {
+					if (location.importedFrom !== undefined) {
+						return true
+					}
+					const shouldMove = location.fromFile
+						? includeFiles
+						: type === 'implementation' && isReassignableImpl(symbol, location)
+					if (!shouldMove) {
 						return true
 					}
 					pending.push({ owner: usages, type, location })
@@ -348,28 +432,19 @@ export namespace Isotope {
 		return pending
 	}
 
-	function removeImplicitFileMetadata(
-		service: SymbolService,
+	function removeImplicitMetadata(
 		symbol: Symbol,
 		declarations: SymbolIsotope[],
 		pending: PendingDocUsage[],
 	): void {
-		// Only retire implicit providers whose files or commands are moving into a doc.
 		const facet = symbol.scopes?.public
-		if (!declarations.length || !facet?.length) {
+		if (!facet?.length) {
 			return
 		}
 		const implicit = new Set<string>()
 		for (const { location } of pending) {
 			const id = location.isotopeIdentifier
-			if (id === undefined) {
-				continue
-			}
-			if (
-				location.fromFile
-				|| selectIsotope(symbol, location.uri, service.storage.resolveResourceLocation)?.source
-					=== SymbolIsotopeProvider.DocBlock
-			) {
+			if (id !== undefined && (!location.fromFile || declarations.length)) {
 				implicit.add(id)
 			}
 		}
@@ -381,7 +456,7 @@ export namespace Isotope {
 			}
 		}
 		symbol.scopes!.public = facet.filter(isotope =>
-			isotope.source !== SymbolIsotopeProvider.Regular || !implicit.has(isotope.identifier)
+			isotope.source !== SymbolIsotopeProvider.Implicit || !implicit.has(isotope.identifier)
 		)
 	}
 
@@ -413,6 +488,13 @@ export namespace Isotope {
 		const providers = new Set(allIsotopesOf(symbol).map(isotope => isotope.identifier))
 		for (const previous of pending) {
 			const { location, type } = previous
+			if (!location.fromFile && !service.areAncestorsVisible(symbol, location.uri)) {
+				const owner = symbol.blockedByParent ??= {}
+				location.isotopeIdentifier = undefined
+				;(owner.implementation ??= []).push(location)
+				retained.add(location)
+				continue
+			}
 			// Moving a usage does not transfer ownership of the destination's metadata.
 			let contribution = location.isotopeIdentifier
 			if (contribution !== undefined && !providers.has(contribution)) {
@@ -433,13 +515,13 @@ export namespace Isotope {
 					selected = upsertMetadata(
 						symbol,
 						JSON.stringify([
-							SymbolIsotopeProvider.Regular,
+							SymbolIsotopeProvider.Implicit,
 							location.uri,
 							location.contributor,
 						]),
 						{
 							scope: SymbolIsotopeScope.Public,
-							source: SymbolIsotopeProvider.Regular,
+							source: SymbolIsotopeProvider.Implicit,
 							origin: { uri: location.uri, contributor: location.contributor },
 						},
 					)
@@ -509,6 +591,9 @@ export namespace Isotope {
 		if (symbol.unresolved) {
 			owners.push(symbol.unresolved)
 		}
+		if (symbol.blockedByParent) {
+			owners.push(symbol.blockedByParent)
+		}
 		return owners
 	}
 
@@ -560,12 +645,13 @@ export namespace Isotope {
 		service: SymbolService,
 		symbol: Symbol,
 		removedIds: ReadonlySet<string>,
-		needsReconciliation = true,
 	): void {
-		if (!symbol.unresolved?.reference?.length) {
-			delete symbol.unresolved
-		}
-		if (!removedIds.size && !needsReconciliation) {
+		const hadUnresolved = !!symbol.unresolved
+		trimPendingUsages(symbol)
+		if (!removedIds.size) {
+			if (hadUnresolved && !symbol.unresolved && !selectIsotope(symbol, undefined)) {
+				rebindMembers(service, symbol)
+			}
 			return
 		}
 		const previousUsages = allDistinctUsages(symbol)
@@ -586,12 +672,8 @@ export namespace Isotope {
 					symbol.scopes![key] = isotopes.filter(isotope => !unused.has(isotope.identifier))
 				}
 			}
-			if ('data' in symbol) {
-				symbol.data = selectIsotope(symbol, undefined)?.data
-			}
-		}
-		if (unused.size || needsReconciliation) {
 			reconcileDocUsages(service, symbol, previousUsages)
+			rebindMembers(service, symbol)
 		}
 	}
 }

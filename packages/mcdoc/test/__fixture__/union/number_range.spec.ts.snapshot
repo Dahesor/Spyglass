@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > union/number range 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,46 +45,6 @@ exports[`mcdoc __fixture__ > union/number range 1`] = `
         }
       },
       "::test::Union": {
-        "data": {
-          "typeDef": {
-            "kind": "union",
-            "members": [
-              {
-                "kind": "int"
-              },
-              {
-                "kind": "tuple",
-                "items": [
-                  {
-                    "kind": "int"
-                  },
-                  {
-                    "kind": "int"
-                  }
-                ]
-              },
-              {
-                "kind": "struct",
-                "fields": [
-                  {
-                    "kind": "pair",
-                    "key": "min_inclusive",
-                    "type": {
-                      "kind": "int"
-                    }
-                  },
-                  {
-                    "kind": "pair",
-                    "key": "max_inclusive",
-                    "type": {
-                      "kind": "int"
-                    }
-                  }
-                ]
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -181,27 +138,6 @@ exports[`mcdoc __fixture__ > union/number range 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "min_inclusive",
-                "type": {
-                  "kind": "int"
-                }
-              },
-              {
-                "kind": "pair",
-                "key": "max_inclusive",
-                "type": {
-                  "kind": "int"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "min_inclusive": {

@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > attributed types 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,16 +45,6 @@ exports[`mcdoc __fixture__ > attributed types 1`] = `
         }
       },
       "::test::NoValue": {
-        "data": {
-          "typeDef": {
-            "kind": "boolean",
-            "attributes": [
-              {
-                "name": "deprecated"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -121,23 +108,6 @@ exports[`mcdoc __fixture__ > attributed types 1`] = `
         }
       },
       "::test::SimpleValue": {
-        "data": {
-          "typeDef": {
-            "kind": "boolean",
-            "attributes": [
-              {
-                "name": "since",
-                "value": {
-                  "kind": "literal",
-                  "value": {
-                    "kind": "double",
-                    "value": 1.19
-                  }
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -208,33 +178,6 @@ exports[`mcdoc __fixture__ > attributed types 1`] = `
         }
       },
       "::test::Multiple": {
-        "data": {
-          "typeDef": {
-            "kind": "boolean",
-            "attributes": [
-              {
-                "name": "since",
-                "value": {
-                  "kind": "literal",
-                  "value": {
-                    "kind": "double",
-                    "value": 1.17
-                  }
-                }
-              },
-              {
-                "name": "until",
-                "value": {
-                  "kind": "literal",
-                  "value": {
-                    "kind": "double",
-                    "value": 1.2
-                  }
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -315,32 +258,6 @@ exports[`mcdoc __fixture__ > attributed types 1`] = `
         }
       },
       "::test::TreeValue": {
-        "data": {
-          "typeDef": {
-            "kind": "string",
-            "attributes": [
-              {
-                "name": "id",
-                "value": {
-                  "kind": "tree",
-                  "values": {
-                    "registry": {
-                      "kind": "literal",
-                      "value": {
-                        "kind": "string",
-                        "value": "worldgen/biome"
-                      }
-                    },
-                    "tags": {
-                      "kind": "reference",
-                      "path": "::test::allowed"
-                    }
-                  }
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -420,35 +337,6 @@ exports[`mcdoc __fixture__ > attributed types 1`] = `
         }
       },
       "::test::EnumValue": {
-        "data": {
-          "typeDef": {
-            "kind": "int",
-            "attributes": [
-              {
-                "name": "bitfield",
-                "value": {
-                  "kind": "tree",
-                  "values": {
-                    "0": {
-                      "kind": "enum",
-                      "enumKind": "int",
-                      "values": [
-                        {
-                          "identifier": "HandAll",
-                          "value": 1
-                        },
-                        {
-                          "identifier": "BootsAll",
-                          "value": 2
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -531,22 +419,6 @@ exports[`mcdoc __fixture__ > attributed types 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "enum",
-            "enumKind": "int",
-            "values": [
-              {
-                "identifier": "HandAll",
-                "value": 1
-              },
-              {
-                "identifier": "BootsAll",
-                "value": 2
-              }
-            ]
-          }
-        },
         "subcategory": "enum",
         "scopes": {
           "public": [

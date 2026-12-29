@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > type parameter/identity 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,20 +45,6 @@ exports[`mcdoc __fixture__ > type parameter/identity 1`] = `
         }
       },
       "::test::Test": {
-        "data": {
-          "typeDef": {
-            "kind": "template",
-            "child": {
-              "kind": "reference",
-              "path": "::test::T"
-            },
-            "typeParams": [
-              {
-                "path": "::test::T"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

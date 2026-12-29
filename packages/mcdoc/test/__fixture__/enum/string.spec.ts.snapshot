@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > enum/string 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,34 +45,6 @@ exports[`mcdoc __fixture__ > enum/string 1`] = `
         }
       },
       "::test::Trigger": {
-        "data": {
-          "typeDef": {
-            "kind": "enum",
-            "enumKind": "string",
-            "values": [
-              {
-                "attributes": [
-                  {
-                    "name": "since",
-                    "value": {
-                      "kind": "literal",
-                      "value": {
-                        "kind": "double",
-                        "value": 1.19
-                      }
-                    }
-                  }
-                ],
-                "identifier": "AllayDropItemOnBlock",
-                "value": "allay_drop_item_on_block"
-              },
-              {
-                "identifier": "BeeNestDestroyed",
-                "value": "bee_nest_destroyed"
-              }
-            ]
-          }
-        },
         "subcategory": "enum",
         "members": {
           "AllayDropItemOnBlock": {

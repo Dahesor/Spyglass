@@ -6,6 +6,7 @@ import {
 	ConfigService,
 	fileUtil,
 	getSha1,
+	LatestCacheVersion,
 	Logger,
 	Project,
 	VanillaConfig,
@@ -22,7 +23,7 @@ it('discards stale symbols when loading a legacy cache without imports', async (
 	})
 	const uri = `file:///cache/symbols/${await getSha1('file:///root/')}.json.gz`
 	await fileUtil.writeGzippedJson(externals, uri, {
-		version: 8,
+		version: LatestCacheVersion,
 		projectRoots: ['file:///root/'],
 		checksums: { files: {}, roots: {}, symbolRegistrars: { stale: 'old-checksum' } },
 		symbols: { function: { stale: { definition: [{ uri: 'file:///old.mcfunction' }] } } },

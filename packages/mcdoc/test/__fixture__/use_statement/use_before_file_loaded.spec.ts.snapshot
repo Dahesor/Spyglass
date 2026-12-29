@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > use statement/use before file loaded 1`] = `
     "mcdoc": {
       "::client": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -49,9 +46,6 @@ exports[`mcdoc __fixture__ > use statement/use before file loaded 1`] = `
       },
       "::later": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -128,21 +122,6 @@ exports[`mcdoc __fixture__ > use statement/use before file loaded 1`] = `
         }
       },
       "::client::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "foo",
-                "type": {
-                  "kind": "reference",
-                  "path": "::later::Used"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "foo": {
@@ -251,12 +230,6 @@ exports[`mcdoc __fixture__ > use statement/use before file loaded 1`] = `
         }
       },
       "::later::Used": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

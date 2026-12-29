@@ -13,7 +13,7 @@ describe('mcdoc uriBinder()', () => {
 		ctx.symbols.contributeAs('binder', () => {
 			ctx.symbols.query(docUri, 'mcdoc', '::example').enterIsotope('doc', {
 				data: { scope: 0, visibleWithin: [{ glob: '**/private/**' }], source: 0 },
-				usage: { type: 'declaration', fromDocDeclaration: true },
+				usage: { type: 'declaration' },
 			})
 		})
 		const symbol = project.symbolStorage.global.mcdoc!['::example']

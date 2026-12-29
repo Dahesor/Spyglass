@@ -16,7 +16,7 @@ describe('GlobalSymbol', () => {
 		})
 		const secondProxy = StateProxy.create(node)
 		util.query({ doc, node: secondProxy }, 'function', 'demo:test').enter({
-			usage: { type: 'reference', followDocScope: true },
+			usage: { type: 'reference' },
 		})
 		const symbol = node.locals!.function!['demo:test']
 		t.assert.deepEqual(symbol.data, { target: 'demo:target' })

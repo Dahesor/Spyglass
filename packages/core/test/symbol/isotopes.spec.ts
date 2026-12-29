@@ -60,7 +60,7 @@ describe('symbol scopes', () => {
 		const service = new SymbolService(new SymbolStorage({}))
 		const symbol = add(service, 'private', Scope.Private)
 		service.query(outside, 'tag', 'test').enter({
-			usage: { type: 'reference', followDocScope: true },
+			usage: { type: 'reference' },
 		})
 		t.assert.equal(service.viewFromContext(symbol, outside), undefined)
 	})

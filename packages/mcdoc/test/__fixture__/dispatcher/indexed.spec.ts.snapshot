@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > dispatcher/indexed 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,20 +45,6 @@ exports[`mcdoc __fixture__ > dispatcher/indexed 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "id",
-                "type": {
-                  "kind": "string"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "id": {
@@ -169,27 +152,6 @@ exports[`mcdoc __fixture__ > dispatcher/indexed 1`] = `
         }
       },
       "::test::Test": {
-        "data": {
-          "typeDef": {
-            "kind": "indexed",
-            "child": {
-              "kind": "dispatcher",
-              "parallelIndices": [
-                {
-                  "kind": "static",
-                  "value": "%fallback"
-                }
-              ],
-              "registry": "spyglassmc:test"
-            },
-            "parallelIndices": [
-              {
-                "kind": "static",
-                "value": "id"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -336,20 +298,6 @@ exports[`mcdoc __fixture__ > dispatcher/indexed 1`] = `
         },
         "members": {
           "%none": {
-            "data": {
-              "typeDef": {
-                "kind": "struct",
-                "fields": [
-                  {
-                    "kind": "pair",
-                    "key": "id",
-                    "type": {
-                      "kind": "string"
-                    }
-                  }
-                ]
-              }
-            },
             "scopes": {
               "public": [
                 {

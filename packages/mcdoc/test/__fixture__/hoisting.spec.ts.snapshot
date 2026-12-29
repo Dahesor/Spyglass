@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > hoisting 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,21 +45,6 @@ exports[`mcdoc __fixture__ > hoisting 1`] = `
         }
       },
       "::test::Foo": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "bar",
-                "type": {
-                  "kind": "reference",
-                  "path": "::test::Bar"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "bar": {
@@ -185,12 +167,6 @@ exports[`mcdoc __fixture__ > hoisting 1`] = `
         }
       },
       "::test::Bar": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > enum/duplicated keys 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,22 +45,6 @@ exports[`mcdoc __fixture__ > enum/duplicated keys 1`] = `
         }
       },
       "::test::Test": {
-        "data": {
-          "typeDef": {
-            "kind": "enum",
-            "enumKind": "byte",
-            "values": [
-              {
-                "identifier": "Naughty",
-                "value": 42
-              },
-              {
-                "identifier": "Naughty",
-                "value": 91
-              }
-            ]
-          }
-        },
         "subcategory": "enum",
         "members": {
           "Naughty": {

@@ -48,7 +48,7 @@ describe('SymbolStorage ownership', () => {
 		const branch = service.cloneDelayed()
 		branch.query(doc, 'test', 'parent').enter({ usage: { type: 'definition' } })
 		branch.query(doc, 'test', 'parent', 'child').enterIsotope('doc', {
-			data: { scope: SymbolIsotopeScope.Public, source: SymbolIsotopeProvider.DocBlock },
+			data: { scope: SymbolIsotopeScope.Public, source: SymbolIsotopeProvider.Explicit },
 			usage: { type: 'declaration' },
 		})
 		branch.applyDelayedEdits()

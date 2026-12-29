@@ -76,16 +76,16 @@ describe('Service.getDefinitionLocations()', () => {
 			dependency.query(declarationDoc, 'objective', 'aaaaaa').enterIsotope('doc', {
 				data: {
 					scope,
-					source: SymbolIsotopeProvider.DocBlock,
+					source: SymbolIsotopeProvider.Explicit,
 					origin: { uri: declarationDoc.uri },
 					...(scope === SymbolIsotopeScope.Protected
 						? { visibleWithin: [{ namespace: 'demo' }] }
 						: {}),
 				},
-				usage: { type: 'declaration', fromDocDeclaration: true, range: Range.create(0, 4) },
+				usage: { type: 'declaration', range: Range.create(0, 4) },
 			})
 			dependency.query(declarationDoc, 'objective', 'aaaaaa').enter({
-				usage: { type: 'reference', followDocScope: true, range: Range.create(1, 2) },
+				usage: { type: 'reference', range: Range.create(1, 2) },
 			})
 			const source = dependency.storage.global.objective!['aaaaaa']
 			SymbolImport.mergeDependencySymbols(
@@ -107,7 +107,7 @@ describe('Service.getDefinitionLocations()', () => {
 				'aaaaaa',
 			)
 				.enter({
-					usage: { type: 'reference', followDocScope: true, range: Range.create(0, 4) },
+					usage: { type: 'reference', range: Range.create(0, 4) },
 				})
 			new SymbolService(service.project.symbolStorage).query(
 				consumerDoc,
@@ -115,7 +115,7 @@ describe('Service.getDefinitionLocations()', () => {
 				'aaaaaa',
 			)
 				.enter({
-					usage: { type: 'implementation', followDocScope: true, range: Range.create(0, 4) },
+					usage: { type: 'implementation', range: Range.create(0, 4) },
 				})
 			const references = await service.getSymbolLocations(file(source), declarationDoc, 1, [
 				'reference',
@@ -153,10 +153,10 @@ describe('Service.getDefinitionLocations()', () => {
 			symbols.query(uri, 'objective', 'aaaaaa').enterIsotope('doc', {
 				data: {
 					scope: SymbolIsotopeScope.Public,
-					source: SymbolIsotopeProvider.DocBlock,
+					source: SymbolIsotopeProvider.Explicit,
 					origin: { uri },
 				},
-				usage: { type: 'declaration', fromDocDeclaration: true },
+				usage: { type: 'declaration' },
 			})
 			return symbols
 		}
@@ -168,7 +168,7 @@ describe('Service.getDefinitionLocations()', () => {
 		)
 		new SymbolService(service.project.symbolStorage).query(doc, 'objective', 'aaaaaa')
 			.enter({
-				usage: { type: 'reference', followDocScope: true },
+				usage: { type: 'reference' },
 			})
 		const result = await service.getSymbolLocations(
 			file(first.storage.global.objective!['aaaaaa']),

@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > duplicated path 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,12 +45,6 @@ exports[`mcdoc __fixture__ > duplicated path 1`] = `
         }
       },
       "::test::Foo": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

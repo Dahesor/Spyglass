@@ -10,6 +10,7 @@ import {
 	Logger,
 	Project,
 	resourceLocation,
+	SymbolIsotopeProvider,
 	SymbolService,
 	SymbolTable,
 	SymbolUtil,
@@ -330,14 +331,20 @@ describe('Project', () => {
 						'function',
 						`${node.value}.spyglasstest`,
 					)
-					const usage = { type: 'declaration' as const, fromDocDeclaration: true }
+					const usage = { type: 'declaration' as const }
 					if (node.value === 'private') {
 						query.enterIsotope('private', {
 							data: { source: 0, scope: 0, visibleWithin: [{ glob: '**/dependency/**' }] },
 							usage,
 						})
 					} else {
-						query.enter({ data: { scope: node.value === 'public' ? 3 : 2 }, usage })
+						query.enter({
+							data: {
+								source: SymbolIsotopeProvider.Explicit,
+								scope: node.value === 'public' ? 3 : 2,
+							},
+							usage,
+						})
 					}
 				})
 			}
@@ -601,13 +608,18 @@ describe('Project', () => {
 					|| (name === 'shared' && ctx.doc.uri.startsWith(ProjectRoot))
 				) {
 					query.enter({
-						data: { scope: 2, desc: 'internal base', data: 'internal data' },
-						usage: { type: 'declaration', node, fromDocDeclaration: true },
+						data: {
+							source: SymbolIsotopeProvider.Explicit,
+							scope: 2,
+							desc: 'internal base',
+							data: 'internal data',
+						},
+						usage: { type: 'declaration', node },
 					})
 				} else if (name === 'public' || name === 'shared') {
 					query.enter({
-						data: { scope: 3, desc: 'public base' },
-						usage: { type: 'declaration', node, fromDocDeclaration: true },
+						data: { source: SymbolIsotopeProvider.Explicit, scope: 3, desc: 'public base' },
+						usage: { type: 'declaration', node },
 					})
 				}
 				if (name.startsWith('namespace_') || name === 'private') {
@@ -617,7 +629,7 @@ describe('Project', () => {
 							visibleWithin: [{ glob: 'file:///dependency/**' }],
 							source: 0,
 						},
-						usage: { type: 'declaration', node, fromDocDeclaration: true },
+						usage: { type: 'declaration', node },
 					})
 				}
 				if (name.startsWith('namespace_')) {
@@ -628,7 +640,7 @@ describe('Project', () => {
 							desc: 'namespace documentation',
 							source: 0,
 						},
-						usage: { type: 'declaration', node, fromDocDeclaration: true },
+						usage: { type: 'declaration', node },
 					})
 				}
 			})
@@ -743,7 +755,7 @@ describe('Project', () => {
 							visibleWithin: [{ glob: `${ProjectRoot}private/**` }],
 							desc: 'local private',
 						},
-						usage: { type: 'declaration', fromDocDeclaration: true },
+						usage: { type: 'declaration' },
 					})
 				const raw = reloaded.symbolStorage.global.function!['demo:public']
 				assert.equal(
@@ -829,7 +841,7 @@ describe('Project', () => {
 				)
 					.enterIsotope('private', {
 						data: { scope: 0, visibleWithin: [{ glob: '**/private/**' }], source: 0 },
-						usage: { type: 'declaration', fromDocDeclaration: true },
+						usage: { type: 'declaration' },
 					})
 			})
 			await project.onDidOpen(outside, 'spyglasstest', 0, 'demo:example')

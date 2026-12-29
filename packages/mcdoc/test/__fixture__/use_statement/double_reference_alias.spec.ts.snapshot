@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > use statement/double reference alias 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -116,12 +113,6 @@ exports[`mcdoc __fixture__ > use statement/double reference alias 1`] = `
         }
       },
       "::test::Used0": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

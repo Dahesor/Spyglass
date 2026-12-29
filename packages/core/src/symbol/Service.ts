@@ -241,7 +241,6 @@ export class SymbolService {
 				}
 				const removedIds = new Set<string>()
 				let removed = false
-				let removedDocDeclaration = false
 				this.removeLocationsFromSymbol(
 					symbol,
 					(data) => {
@@ -252,17 +251,11 @@ export class SymbolService {
 							removedIds.add(data.location.isotopeIdentifier)
 						}
 						removed ||= remove
-						removedDocDeclaration ||= remove && !!data.location.fromDocDeclaration
 						return remove
 					},
 				)
 				if (removed) {
-					Isotope.cleanupAfterLocationRemoval(
-						this,
-						symbol,
-						removedIds,
-						removedDocDeclaration,
-					)
+					Isotope.cleanupAfterLocationRemoval(this, symbol, removedIds)
 				}
 			}
 			this.trim()
@@ -455,9 +448,7 @@ export class SymbolService {
 				isotopeIdentifier,
 				accessType: addition.accessType,
 				skipRenaming: addition.skipRenaming,
-				...(addition.fromDocDeclaration ? { fromDocDeclaration: true } : {}),
 				...(addition.fromFile ? { fromFile: true } : {}),
-				...(addition.followDocScope ? { followDocScope: true } : {}),
 			})
 			arr.push(location)
 			if (addition.node) {
@@ -505,9 +496,14 @@ export class SymbolService {
 		return ans
 	}
 
+	/** A member cannot be resolved through an inaccessible ancestor. */
+	areAncestorsVisible(symbol: Symbol, uri: string | undefined): boolean {
+		return !symbol.parentSymbol || this.isVisible(symbol.parentSymbol, uri)
+	}
+
 	/** @returns A {@link SymbolView} from the given URI context. */
 	viewFromContext(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
-		if (!symbol || (symbol.parentSymbol && !this.isVisible(symbol.parentSymbol, uri))) {
+		if (!symbol || !this.areAncestorsVisible(symbol, uri)) {
 			return undefined
 		}
 		const isLocal = LocalSymbol.is(symbol)
@@ -558,9 +554,6 @@ export class SymbolService {
 	private amendSymbolMetadata(symbol: Symbol, addition: SymbolAddition['data']): void {
 		if (!addition) {
 			return
-		}
-		if ('data' in addition) {
-			symbol.data = addition.data
 		}
 		if (addition.relations) {
 			Object.assign(symbol.relations ??= {}, addition.relations)

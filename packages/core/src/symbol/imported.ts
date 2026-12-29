@@ -113,7 +113,7 @@ export namespace SymbolImport {
 						}
 					}
 				}
-				Isotope.rebindReferences(service, symbol)
+				Isotope.rebindAfterImport(service, symbol)
 				if (entry.members) {
 					merge(entry.members, symbol.members ??= {}, symbol)
 				}
@@ -172,6 +172,7 @@ export namespace SymbolImport {
 				}
 			}
 			Isotope.reconcileDocUsages(service, symbol, owners)
+			Isotope.rebindMembers(service, symbol)
 			service.storage.markForTrim(symbol)
 		})
 		if (shouldTrim) {

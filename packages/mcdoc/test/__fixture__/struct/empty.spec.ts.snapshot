@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > struct/empty 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,12 +45,6 @@ exports[`mcdoc __fixture__ > struct/empty 1`] = `
         }
       },
       "::test::Empty": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

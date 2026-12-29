@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > struct/simple 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,45 +45,6 @@ exports[`mcdoc __fixture__ > struct/simple 1`] = `
         }
       },
       "::test::Simple": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "Foo",
-                "type": {
-                  "kind": "byte"
-                }
-              },
-              {
-                "kind": "pair",
-                "attributes": [
-                  {
-                    "name": "since",
-                    "value": {
-                      "kind": "literal",
-                      "value": {
-                        "kind": "double",
-                        "value": 1.19
-                      }
-                    }
-                  }
-                ],
-                "key": "Bar",
-                "type": {
-                  "kind": "string",
-                  "attributes": [
-                    {
-                      "name": "id"
-                    }
-                  ]
-                },
-                "optional": true
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "Foo": {

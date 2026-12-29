@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > dispatcher/undeclared 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,18 +45,6 @@ exports[`mcdoc __fixture__ > dispatcher/undeclared 1`] = `
         }
       },
       "::test::Test": {
-        "data": {
-          "typeDef": {
-            "kind": "dispatcher",
-            "parallelIndices": [
-              {
-                "kind": "static",
-                "value": "%fallback"
-              }
-            ],
-            "registry": "spyglassmc:unknown"
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

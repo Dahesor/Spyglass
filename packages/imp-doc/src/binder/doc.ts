@@ -18,7 +18,6 @@ export function declareDocSymbol(
 	const usage: core.SymbolAdditionUsage = {
 		type: 'declaration',
 		node: field,
-		fromDocDeclaration: true,
 	}
 	const policies = node.access ?? [{ visibility: core.SymbolIsotopeScope.Public }]
 	const local = policies[0]?.visibility === 'local'
@@ -50,7 +49,7 @@ export function declareDocSymbol(
 						? { visibleWithin: access.visibleWithin }
 						: {}
 				),
-				source: core.SymbolIsotopeProvider.DocBlock,
+				source: core.SymbolIsotopeProvider.Explicit,
 				...(
 					access.overrideLevel !== undefined ? { overrideLevel: access.overrideLevel } : {}
 				),

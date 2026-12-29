@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > struct/duplicated keys 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,27 +45,6 @@ exports[`mcdoc __fixture__ > struct/duplicated keys 1`] = `
         }
       },
       "::test::Test": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "naughty",
-                "type": {
-                  "kind": "boolean"
-                }
-              },
-              {
-                "kind": "pair",
-                "key": "naughty",
-                "type": {
-                  "kind": "string"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "naughty": {

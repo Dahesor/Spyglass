@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > struct/nested spread 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,56 +45,6 @@ exports[`mcdoc __fixture__ > struct/nested spread 1`] = `
         }
       },
       "::test::NestedSpread": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "spread",
-                "attributes": [
-                  {
-                    "name": "since",
-                    "value": {
-                      "kind": "literal",
-                      "value": {
-                        "kind": "double",
-                        "value": 1.17
-                      }
-                    }
-                  }
-                ],
-                "type": {
-                  "kind": "struct",
-                  "fields": [
-                    {
-                      "kind": "spread",
-                      "type": {
-                        "kind": "dispatcher",
-                        "parallelIndices": [
-                          {
-                            "kind": "dynamic",
-                            "accessor": [
-                              {
-                                "keyword": "parent"
-                              },
-                              "type"
-                            ]
-                          }
-                        ],
-                        "registry": "minecraft:carver_config"
-                      }
-                    }
-                  ],
-                  "attributes": [
-                    {
-                      "name": "expandable"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [
@@ -201,36 +148,6 @@ exports[`mcdoc __fixture__ > struct/nested spread 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "spread",
-                "type": {
-                  "kind": "dispatcher",
-                  "parallelIndices": [
-                    {
-                      "kind": "dynamic",
-                      "accessor": [
-                        {
-                          "keyword": "parent"
-                        },
-                        "type"
-                      ]
-                    }
-                  ],
-                  "registry": "minecraft:carver_config"
-                }
-              }
-            ],
-            "attributes": [
-              {
-                "name": "expandable"
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

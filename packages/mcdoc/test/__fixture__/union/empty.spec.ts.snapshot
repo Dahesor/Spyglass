@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > union/empty 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,12 +45,6 @@ exports[`mcdoc __fixture__ > union/empty 1`] = `
         }
       },
       "::test::Union": {
-        "data": {
-          "typeDef": {
-            "kind": "union",
-            "members": []
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

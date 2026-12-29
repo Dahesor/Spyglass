@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > struct/duplicated keys in nested anonymous struct 1
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,36 +45,6 @@ exports[`mcdoc __fixture__ > struct/duplicated keys in nested anonymous struct 1
         }
       },
       "::test::Test": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "child",
-                "type": {
-                  "kind": "struct",
-                  "fields": [
-                    {
-                      "kind": "pair",
-                      "key": "naughty",
-                      "type": {
-                        "kind": "boolean"
-                      }
-                    },
-                    {
-                      "kind": "pair",
-                      "key": "naughty",
-                      "type": {
-                        "kind": "string"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "child": {
@@ -215,27 +182,6 @@ exports[`mcdoc __fixture__ > struct/duplicated keys in nested anonymous struct 1
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "naughty",
-                "type": {
-                  "kind": "boolean"
-                }
-              },
-              {
-                "kind": "pair",
-                "key": "naughty",
-                "type": {
-                  "kind": "string"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "naughty": {

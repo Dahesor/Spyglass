@@ -25,12 +25,12 @@ function declarePrivate(symbols: SymbolService) {
 		'private-doc',
 		{
 			data: {
-				source: Provider.DocBlock,
+				source: Provider.Explicit,
 				scope: Scope.Private,
 				visibleWithin: [{ glob: 'file:///project/private/**' }],
 				desc: 'local private',
 			},
-			usage: { type: 'declaration', fromDocDeclaration: true },
+			usage: { type: 'declaration' },
 		},
 	)
 }
@@ -59,7 +59,7 @@ describe('dependency symbol exports', () => {
 	it('does not relocate imported command implementations into a local private doc', t => {
 		const source = new SymbolService(new SymbolStorage({}))
 		source.query('file:///dependency/command.mcfunction', 'function', 'shared').enter({
-			usage: { type: 'implementation', followDocScope: true },
+			usage: { type: 'implementation' },
 		})
 		const symbols = new SymbolService(new SymbolStorage({}))
 		SymbolImport.mergeDependencySymbols(

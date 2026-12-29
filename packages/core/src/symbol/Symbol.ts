@@ -349,14 +349,16 @@ export const enum SymbolAccessType {
 }
 
 export enum SymbolIsotopeProvider {
-	/** From a impdoc block */
-	DocBlock,
+	/** Explicit definition */
+	Explicit,
 	/** From an imported pack */
 	Imported,
 	/** Built in resources from Spyglass */
 	Builtin,
-	/** From anything else */
+	/** An independent provider */
 	Regular,
+	/** fallback for those without a matching declaration. */
+	Implicit,
 }
 
 export const IsotopeScopesGlobal = {
@@ -528,7 +530,7 @@ export namespace SymbolUsageType {
 
 export type Symbol = LocalSymbol | GlobalSymbol
 
-export interface SymbolBase extends SymbolMetadata {
+export interface SymbolBase extends Omit<SymbolMetadata, 'data'> {
 	/**
 	 * The main category of this {@link Symbol}. Symbols in different categories are definitely
 	 * independent with each other. e.g. advancements and functions.
@@ -547,8 +549,10 @@ export interface SymbolBase extends SymbolMetadata {
 export interface GlobalSymbol extends SymbolBase {
 	isLocal?: false
 	scopes?: Partial<Record<SymbolScopeType, SymbolIsotope[]>>
-	/** references to an unreachable target */
+	/** References without a matching provider. */
 	unresolved?: Pick<SymbolUsages, 'reference'>
+	/** Kept for rebinding, but never exposed as a reference-only member. */
+	blockedByParent?: Pick<SymbolUsages, 'reference' | 'implementation'>
 }
 
 /** A read-only contextual projection of the symbol */
@@ -585,15 +589,12 @@ export namespace Symbol {
 }
 
 export interface SymbolLocationMetadata {
-	/** Dependency that contributed this location, independent of its current scope. */
+	/** Dependency that contributed this location. */
 	importedFrom?: string
-	/** Metadata contributed by this location. Ordinary references have no provider of their own. */
+	/** Metadata contributed by this location.*/
 	isotopeIdentifier?: string
-	fromDocDeclaration?: boolean
 	/** If this symbol is defined by the exsistence of a file. */
 	fromFile?: boolean
-	/** Route this usage by its document's scope when a doc declaration changes. */
-	followDocScope?: true
 	/**
 	 * @default SymbolAccessType.Read
 	 */
@@ -843,10 +844,10 @@ export namespace SymbolTable {
 		const clone = rfdc()
 		const copyMap = (map: UnlinkedSymbolMap): UnlinkedSymbolMap =>
 			Object.fromEntries(
-				Object.entries(map).map(([key, { members, ...data }]) => [
-					key,
-					members ? { ...clone(data), members: copyMap(members) } : clone(data),
-				]),
+				Object.entries(map).map(([key, { members, ...metadata }]) => {
+					const copy = clone(metadata)
+					return [key, members ? { ...copy, members: copyMap(members) } : copy]
+				}),
 			)
 		return linkOwned(Object.fromEntries(
 			Object.entries(table).map(([category, map]) => [category, copyMap(map!)]),

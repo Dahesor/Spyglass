@@ -72,7 +72,7 @@ export const number: Colorizer = (node) => {
 
 function isDeprecated(node: DeepReadonly<AstNode>, ctx: ColorizerContext): boolean {
 	const symbol = node.symbol as Symbol | undefined
-	if (!symbol) {
+	if (!symbol || !ctx.symbols.areAncestorsVisible(symbol, ctx.doc.uri)) {
 		return false
 	}
 	if (LocalSymbol.is(symbol)) {

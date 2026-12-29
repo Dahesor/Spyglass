@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > type parameter/number range 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,58 +45,6 @@ exports[`mcdoc __fixture__ > type parameter/number range 1`] = `
         }
       },
       "::test::InclusiveRange": {
-        "data": {
-          "typeDef": {
-            "kind": "template",
-            "child": {
-              "kind": "union",
-              "members": [
-                {
-                  "kind": "reference",
-                  "path": "::test::T"
-                },
-                {
-                  "kind": "list",
-                  "item": {
-                    "kind": "reference",
-                    "path": "::test::T"
-                  },
-                  "lengthRange": {
-                    "kind": 0,
-                    "min": 2,
-                    "max": 2
-                  }
-                },
-                {
-                  "kind": "struct",
-                  "fields": [
-                    {
-                      "kind": "pair",
-                      "key": "min_inclusive",
-                      "type": {
-                        "kind": "reference",
-                        "path": "::test::T"
-                      }
-                    },
-                    {
-                      "kind": "pair",
-                      "key": "max_inclusive",
-                      "type": {
-                        "kind": "reference",
-                        "path": "::test::T"
-                      }
-                    }
-                  ]
-                }
-              ]
-            },
-            "typeParams": [
-              {
-                "path": "::test::T"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -240,29 +185,6 @@ exports[`mcdoc __fixture__ > type parameter/number range 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "min_inclusive",
-                "type": {
-                  "kind": "reference",
-                  "path": "::test::T"
-                }
-              },
-              {
-                "kind": "pair",
-                "key": "max_inclusive",
-                "type": {
-                  "kind": "reference",
-                  "path": "::test::T"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "min_inclusive": {
@@ -431,25 +353,6 @@ exports[`mcdoc __fixture__ > type parameter/number range 1`] = `
         }
       },
       "::test::VarietyType": {
-        "data": {
-          "typeDef": {
-            "kind": "concrete",
-            "child": {
-              "kind": "reference",
-              "path": "::test::InclusiveRange"
-            },
-            "typeArgs": [
-              {
-                "kind": "int",
-                "valueRange": {
-                  "kind": 0,
-                  "min": 1,
-                  "max": 64
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > use statement/unknown module 1`] = `
     "mcdoc": {
       "::client": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {

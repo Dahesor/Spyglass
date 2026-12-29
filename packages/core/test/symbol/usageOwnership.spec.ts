@@ -29,7 +29,140 @@ function define(service: SymbolService) {
 	})
 }
 
+function declarePrivateParent(service: SymbolService) {
+	return service.query(definition, 'function', 'demo:x').enterIsotope('private', {
+		data: {
+			source: Provider.Explicit,
+			scope: Scope.Private,
+			visibleWithin: [{ glob: definition }],
+		},
+		usage: { type: 'declaration' },
+	})
+}
+
 describe('symbol usage ownership', () => {
+	for (const type of ['reference', 'implementation'] as const) {
+		it(`routes a member ${type} only while its ancestors are visible`, t => {
+			const service = create()
+			const parent = declarePrivateParent(service)
+			const path = ['demo:x', 'child', 'leaf']
+			service.query(definition, 'function', 'demo:x', 'child').enter({
+				usage: { type: 'definition' },
+			})
+			const owner = service.query(definition, 'function', ...path)
+			owner.enter({ usage: { type: 'definition' } })
+			const use = service.query(consumer, 'function', ...path)
+			use.enter({ usage: { type } })
+			t.assert.equal(use.symbolView, undefined)
+			t.assert.equal(owner.symbolView?.[type]?.length ?? 0, 0)
+			t.assert.equal(service.storage.getPaths(consumer).size, 1)
+
+			parent.enterIsotope('private', { data: { visibleWithin: [{ glob: 'file:///src/**' }] } })
+			t.assert.deepEqual(use.symbolView?.[type]?.map(l => l.uri), [consumer])
+			parent.enterIsotope('private', { data: { visibleWithin: [{ glob: definition }] } })
+			t.assert.equal(owner.symbolView?.[type]?.length ?? 0, 0)
+			service.clear({ uri: consumer })
+			t.assert.equal(service.storage.getPaths(consumer).size, 0)
+			parent.enterIsotope('private', { data: { visibleWithin: [{ glob: 'file:///src/**' }] } })
+			t.assert.equal(use.symbolView?.[type]?.length ?? 0, 0)
+		})
+	}
+
+	it('keeps a blocked reference out of member listings until its parent becomes visible', t => {
+		const service = create()
+		declarePrivateParent(service)
+		service.query(consumer, 'function', 'demo:x', 'child').enter({ usage: { type: 'reference' } })
+		const restored = create(
+			SymbolTable.deserialize(SymbolTable.serialize(service.storage.global)),
+		)
+		const parent = restored.query(definition, 'function', 'demo:x')
+		t.assert.deepEqual(Object.keys(parent.visibleMembers), [])
+
+		const dependency = create()
+		define(dependency)
+		SymbolImport.mergeDependencySymbols(
+			restored,
+			SymbolTable.getDependencyExports(dependency.storage.global, 'dep'),
+		)
+		const child = restored.query(consumer, 'function', 'demo:x', 'child')
+		t.assert.deepEqual(child.symbolView?.reference?.map(l => l.uri), [consumer])
+		SymbolImport.removeDependencySymbols(restored, 'dep')
+		t.assert.deepEqual(Object.keys(parent.visibleMembers), [])
+		t.assert.equal(restored.storage.getPaths(consumer).size, 1)
+		restored.clear({ uri: consumer })
+		t.assert.equal(restored.lookup('function', ['demo:x', 'child']).symbol, undefined)
+	})
+
+	for (
+		const usage of [
+			{ type: 'definition', fromFile: true },
+			{ type: 'implementation' },
+		] as const
+	) {
+		it(`restores an implicit ${usage.type} after removing its declaration`, t => {
+			const service = create()
+			const command = service.query(consumer, 'function', 'demo:x').enter({ usage })
+			const other = service.query(outside, 'function', 'demo:x')
+			t.assert.equal(other.symbol?.scopes?.public?.[0].source, Provider.Implicit)
+			service.query(definition, 'function', 'demo:x').enterIsotope('private', {
+				data: {
+					source: Provider.Explicit,
+					scope: Scope.Private,
+					visibleWithin: [{ glob: consumer }],
+				},
+				usage: { type: 'declaration' },
+			})
+			t.assert.equal(other.symbolView, undefined)
+			t.assert.equal(command.symbolView?.[usage.type]?.length, 1)
+			service.clear({ uri: definition })
+			t.assert.equal(other.symbol?.scopes?.public?.[0].source, Provider.Implicit)
+			t.assert.deepEqual(other.symbolView?.[usage.type]?.map(l => l.uri), [consumer])
+		})
+	}
+	it('keeps an implementation bound to its named provider when a private declaration appears', t => {
+		const service = create()
+		const query = service.query(consumer, 'function', 'demo:x')
+		query.enterIsotope('public', {
+			data: { source: Provider.Regular, scope: Scope.Public },
+			usage: { type: 'implementation' },
+		})
+		query.enter({ usage: { type: 'implementation' } })
+		service.query(definition, 'function', 'demo:x').enterIsotope('private', {
+			data: {
+				source: Provider.Explicit,
+				scope: Scope.Private,
+				visibleWithin: [{ glob: consumer }],
+			},
+			usage: { type: 'declaration' },
+		})
+		const other = service.query(outside, 'function', 'demo:x')
+		t.assert.deepEqual(other.symbolView?.implementation?.map(l => l.isotopeIdentifier), [
+			'public',
+		])
+		t.assert.deepEqual(query.symbolView?.implementation?.map(l => l.isotopeIdentifier), [
+			undefined,
+		])
+		service.clear({ uri: definition })
+		t.assert.equal(query.symbolView?.implementation?.length, 2)
+	})
+
+	it('keeps a regular provider even when it has no descriptive metadata', t => {
+		const service = create()
+		const query = service.query(consumer, 'function', 'demo:x')
+		query.enter({
+			data: { source: Provider.Regular },
+			usage: { type: 'implementation' },
+		})
+		const dependency = create()
+		define(dependency)
+		SymbolImport.mergeDependencySymbols(
+			service,
+			SymbolTable.getDependencyExports(dependency.storage.global, 'dep'),
+		)
+		t.assert.equal(query.symbol?.scopes?.public?.[0].source, Provider.Regular)
+		t.assert.equal(query.symbolView?.implementation?.length, 1)
+	})
+
 	for (const referenceFirst of [true, false]) {
 		it(`keeps a reference through removal and redefinition (reference first: ${referenceFirst})`, t => {
 			const service = create()
@@ -49,7 +182,7 @@ describe('symbol usage ownership', () => {
 			t.assert.equal(SymbolUtil.isDeclared(query.symbolView), false)
 			t.assert.equal(query.symbolView?.desc, undefined)
 			t.assert.equal(SymbolUtil.getCanonicalData(raw), undefined)
-			t.assert.equal(raw.data, undefined)
+			t.assert.equal('data' in raw, false)
 			t.assert.deepEqual(service.getSymbolsInFile(consumer), [raw])
 			t.assert.equal(SymbolUtil.isReferenced(raw), true)
 			service.query(definition, 'function', 'demo:x').enter({
@@ -146,11 +279,11 @@ describe('symbol usage ownership', () => {
 		const doc = 'file:///src/doc.mcfunction'
 		service.query(doc, 'function', 'demo:x').enterIsotope('private', {
 			data: {
-				source: Provider.DocBlock,
+				source: Provider.Explicit,
 				scope: Scope.Private,
 				visibleWithin: [{ glob: 'file:///src/**' }],
 			},
-			usage: { type: 'declaration', fromDocDeclaration: true },
+			usage: { type: 'declaration' },
 		})
 		t.assert.deepEqual(service.viewFromContext(raw, consumer)?.reference?.map(l => l.uri), [
 			consumer,

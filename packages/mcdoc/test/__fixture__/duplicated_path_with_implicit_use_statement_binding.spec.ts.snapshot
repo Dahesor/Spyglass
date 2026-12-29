@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > duplicated path with implicit use statement binding
     "mcdoc": {
       "::module": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -49,9 +46,6 @@ exports[`mcdoc __fixture__ > duplicated path with implicit use statement binding
       },
       "::client": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -93,12 +87,6 @@ exports[`mcdoc __fixture__ > duplicated path with implicit use statement binding
         }
       },
       "::module::Used": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

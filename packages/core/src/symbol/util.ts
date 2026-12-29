@@ -117,7 +117,8 @@ export namespace SymbolUtil {
 		if (LocalSymbol.is(symbol)) {
 			return LocalSymbol.isTrimmable(symbol)
 		}
-		return !symbol.unresolved?.reference?.length && !Object.keys(symbol.members ?? {}).length
+		return !symbol.unresolved?.reference?.length && !symbol.blockedByParent
+			&& !Object.keys(symbol.members ?? {}).length
 			&& !Isotope.allIsotopesOf(symbol).length
 	}
 
@@ -240,7 +241,7 @@ export namespace SymbolUtil {
 	}
 
 	/**
-	 * @returns the canonical data of a global symbol, which is stored in its first global isotope.
+	 * Returns data from the first public isotope, independent of the caller's URI.
 	 */
 	export function getCanonicalData(symbol: Pick<Symbol, 'scopes'> | undefined): unknown {
 		return symbol?.scopes?.public?.[0]?.data
@@ -296,15 +297,12 @@ export namespace SymbolFormatter {
 			`SYMBOL ${symbol.path.join('.')}`
 				+ ` {${symbol.category}${symbol.subcategory ? ` (${symbol.subcategory})` : ''}}`,
 		)
-		if (symbol.data) {
-			ans.push(`${IndentChar}data: ${JSON.stringify(symbol.data, bigintJsonNumberReplacer)}`)
-		}
-		if (symbol.unresolved?.reference?.length) {
-			ans.push(
-				`${IndentChar}unresolved: ${
-					JSON.stringify(symbol.unresolved, bigintJsonNumberReplacer)
-				}`,
-			)
+		for (const key of ['unresolved', 'blockedByParent'] as const) {
+			if (symbol[key]) {
+				ans.push(
+					`${IndentChar}${key}: ${JSON.stringify(symbol[key], bigintJsonNumberReplacer)}`,
+				)
+			}
 		}
 		if (symbol.scopes) {
 			// Print shared usages pools once
@@ -319,6 +317,9 @@ export namespace SymbolFormatter {
 			ans.push(`${IndentChar}scopes: ${scopes}`)
 		}
 		if (LocalSymbol.is(symbol)) {
+			if (symbol.data !== undefined) {
+				ans.push(`${IndentChar}data: ${JSON.stringify(symbol.data, bigintJsonNumberReplacer)}`)
+			}
 			if (symbol.desc !== undefined) {
 				ans.push(`${IndentChar}desc: ${JSON.stringify(symbol.desc)}`)
 			}

@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > type parameter/circular twofold identities 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,36 +45,6 @@ exports[`mcdoc __fixture__ > type parameter/circular twofold identities 1`] = `
         }
       },
       "::test::Test1": {
-        "data": {
-          "typeDef": {
-            "kind": "template",
-            "child": {
-              "kind": "concrete",
-              "child": {
-                "kind": "reference",
-                "path": "::test::Test2"
-              },
-              "typeArgs": [
-                {
-                  "kind": "reference",
-                  "path": "::test::T"
-                },
-                {
-                  "kind": "reference",
-                  "path": "::test::U"
-                }
-              ]
-            },
-            "typeParams": [
-              {
-                "path": "::test::T"
-              },
-              {
-                "path": "::test::U"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -196,36 +163,6 @@ exports[`mcdoc __fixture__ > type parameter/circular twofold identities 1`] = `
         }
       },
       "::test::Test2": {
-        "data": {
-          "typeDef": {
-            "kind": "template",
-            "child": {
-              "kind": "concrete",
-              "child": {
-                "kind": "reference",
-                "path": "::test::Test1"
-              },
-              "typeArgs": [
-                {
-                  "kind": "reference",
-                  "path": "::test::T"
-                },
-                {
-                  "kind": "reference",
-                  "path": "::test::U"
-                }
-              ]
-            },
-            "typeParams": [
-              {
-                "path": "::test::T"
-              },
-              {
-                "path": "::test::U"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

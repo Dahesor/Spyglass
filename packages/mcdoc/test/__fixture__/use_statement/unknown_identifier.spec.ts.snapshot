@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > use statement/unknown identifier 1`] = `
     "mcdoc": {
       "::module": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -84,9 +81,6 @@ exports[`mcdoc __fixture__ > use statement/unknown identifier 1`] = `
       },
       "::client": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {

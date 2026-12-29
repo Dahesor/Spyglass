@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 1
-        },
         "scopes": {
           "public": [
             {
@@ -48,11 +45,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::AnyTest": {
-        "data": {
-          "typeDef": {
-            "kind": "any"
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -111,11 +103,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::BooleanTest": {
-        "data": {
-          "typeDef": {
-            "kind": "boolean"
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -174,11 +161,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::StringTest0": {
-        "data": {
-          "typeDef": {
-            "kind": "string"
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -237,15 +219,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::StringTest1": {
-        "data": {
-          "typeDef": {
-            "kind": "string",
-            "lengthRange": {
-              "kind": 0,
-              "min": 1
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -308,15 +281,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::StringTest2": {
-        "data": {
-          "typeDef": {
-            "kind": "string",
-            "lengthRange": {
-              "kind": 0,
-              "max": 128
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -379,16 +343,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::StringTest3": {
-        "data": {
-          "typeDef": {
-            "kind": "string",
-            "lengthRange": {
-              "kind": 0,
-              "min": 1,
-              "max": 1
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -452,16 +406,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::StringTest4": {
-        "data": {
-          "typeDef": {
-            "kind": "string",
-            "lengthRange": {
-              "kind": 0,
-              "min": 4,
-              "max": 128
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -525,15 +469,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::LiteralTest0": {
-        "data": {
-          "typeDef": {
-            "kind": "literal",
-            "value": {
-              "kind": "string",
-              "value": "foo"
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -596,15 +531,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::LiteralTest1": {
-        "data": {
-          "typeDef": {
-            "kind": "literal",
-            "value": {
-              "kind": "long",
-              "value": 42
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -667,15 +593,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::LiteralTest2": {
-        "data": {
-          "typeDef": {
-            "kind": "literal",
-            "value": {
-              "kind": "boolean",
-              "value": true
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -738,16 +655,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::NumericTest": {
-        "data": {
-          "typeDef": {
-            "kind": "byte",
-            "valueRange": {
-              "kind": 0,
-              "min": 42,
-              "max": 91
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -811,16 +718,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::PrimitiveArrayTest0": {
-        "data": {
-          "typeDef": {
-            "kind": "int_array",
-            "lengthRange": {
-              "kind": 0,
-              "min": 4,
-              "max": 4
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -884,15 +781,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::PrimitiveArrayTest1": {
-        "data": {
-          "typeDef": {
-            "kind": "long_array",
-            "valueRange": {
-              "kind": 0,
-              "min": 1
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -955,21 +843,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::PrimitiveArrayTest2": {
-        "data": {
-          "typeDef": {
-            "kind": "byte_array",
-            "lengthRange": {
-              "kind": 0,
-              "min": 8,
-              "max": 8
-            },
-            "valueRange": {
-              "kind": 0,
-              "min": 0,
-              "max": 1
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -1038,14 +911,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::ListTest0": {
-        "data": {
-          "typeDef": {
-            "kind": "list",
-            "item": {
-              "kind": "byte"
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -1107,17 +972,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::ListTest1": {
-        "data": {
-          "typeDef": {
-            "kind": "list",
-            "item": {
-              "kind": "list",
-              "item": {
-                "kind": "string"
-              }
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -1182,20 +1036,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::ListTest2": {
-        "data": {
-          "typeDef": {
-            "kind": "list",
-            "item": {
-              "kind": "struct",
-              "fields": []
-            },
-            "lengthRange": {
-              "kind": 0,
-              "min": 1,
-              "max": 1
-            }
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -1263,12 +1103,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [
@@ -1314,16 +1148,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::TupleTest0": {
-        "data": {
-          "typeDef": {
-            "kind": "tuple",
-            "items": [
-              {
-                "kind": "byte"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -1387,19 +1211,6 @@ exports[`mcdoc __fixture__ > simple types 1`] = `
         }
       },
       "::test::TupleTest1": {
-        "data": {
-          "typeDef": {
-            "kind": "tuple",
-            "items": [
-              {
-                "kind": "string"
-              },
-              {
-                "kind": "boolean"
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

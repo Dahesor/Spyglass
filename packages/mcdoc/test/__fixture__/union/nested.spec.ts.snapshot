@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > union/nested 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,43 +45,6 @@ exports[`mcdoc __fixture__ > union/nested 1`] = `
         }
       },
       "::test::Union": {
-        "data": {
-          "typeDef": {
-            "kind": "union",
-            "members": [
-              {
-                "kind": "string"
-              },
-              {
-                "kind": "union",
-                "members": [
-                  {
-                    "kind": "boolean"
-                  },
-                  {
-                    "kind": "union",
-                    "members": [
-                      {
-                        "kind": "union",
-                        "members": [
-                          {
-                            "kind": "byte"
-                          },
-                          {
-                            "kind": "int"
-                          }
-                        ]
-                      },
-                      {
-                        "kind": "short"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

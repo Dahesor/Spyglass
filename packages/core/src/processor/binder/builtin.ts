@@ -160,7 +160,6 @@ export const resourceLocation = SyncBinder.create<ResourceLocationNode>((node, c
 					type: node.options.usageType,
 					node,
 					accessType: node.options.accessType,
-					followDocScope: true,
 				},
 			})
 	}
@@ -182,7 +181,6 @@ export const symbol = SyncBinder.create<SymbolBaseNode>((node, ctx) => {
 					type: node.options.usageType,
 					node,
 					accessType: node.options.accessType,
-					followDocScope: true,
 				},
 			})
 	}

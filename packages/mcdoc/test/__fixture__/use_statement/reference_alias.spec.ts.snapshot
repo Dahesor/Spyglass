@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > use statement/reference alias 1`] = `
     "mcdoc": {
       "::module": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -84,9 +81,6 @@ exports[`mcdoc __fixture__ > use statement/reference alias 1`] = `
       },
       "::client": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -128,12 +122,6 @@ exports[`mcdoc __fixture__ > use statement/reference alias 1`] = `
         }
       },
       "::client::Reference": {
-        "data": {
-          "typeDef": {
-            "kind": "reference",
-            "path": "::module::Used"
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [
@@ -193,12 +181,6 @@ exports[`mcdoc __fixture__ > use statement/reference alias 1`] = `
         }
       },
       "::module::Used": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": []
-          }
-        },
         "subcategory": "struct",
         "scopes": {
           "public": [

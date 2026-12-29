@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > type alias/attributed 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 0
-        },
         "scopes": {
           "public": [
             {
@@ -48,27 +45,6 @@ exports[`mcdoc __fixture__ > type alias/attributed 1`] = `
         }
       },
       "::test::Foo": {
-        "data": {
-          "typeDef": {
-            "kind": "literal",
-            "value": {
-              "kind": "boolean",
-              "value": true
-            },
-            "attributes": [
-              {
-                "name": "since",
-                "value": {
-                  "kind": "literal",
-                  "value": {
-                    "kind": "double",
-                    "value": 1.18
-                  }
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "type_alias",
         "scopes": {
           "public": [

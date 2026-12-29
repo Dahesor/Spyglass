@@ -4,9 +4,6 @@ exports[`mcdoc __fixture__ > dispatcher/random number generator 1`] = `
     "mcdoc": {
       "::test": {
         "subcategory": "module",
-        "data": {
-          "nextAnonymousIndex": 2
-        },
         "scopes": {
           "public": [
             {
@@ -48,29 +45,6 @@ exports[`mcdoc __fixture__ > dispatcher/random number generator 1`] = `
         }
       },
       "::test::<anonymous 0>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "min",
-                "type": {
-                  "kind": "int"
-                },
-                "optional": true
-              },
-              {
-                "kind": "pair",
-                "key": "max",
-                "type": {
-                  "kind": "int"
-                },
-                "optional": true
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "min": {
@@ -239,36 +213,6 @@ exports[`mcdoc __fixture__ > dispatcher/random number generator 1`] = `
         }
       },
       "::test::<anonymous 1>": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "n",
-                "type": {
-                  "kind": "int",
-                  "valueRange": {
-                    "kind": 0,
-                    "min": 0
-                  }
-                }
-              },
-              {
-                "kind": "pair",
-                "key": "p",
-                "type": {
-                  "kind": "float",
-                  "valueRange": {
-                    "kind": 0,
-                    "min": 0,
-                    "max": 1
-                  }
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "n": {
@@ -444,52 +388,6 @@ exports[`mcdoc __fixture__ > dispatcher/random number generator 1`] = `
         }
       },
       "::test::RNG": {
-        "data": {
-          "typeDef": {
-            "kind": "struct",
-            "fields": [
-              {
-                "kind": "pair",
-                "key": "type",
-                "type": {
-                  "kind": "union",
-                  "members": [
-                    {
-                      "kind": "literal",
-                      "value": {
-                        "kind": "string",
-                        "value": "uniform"
-                      }
-                    },
-                    {
-                      "kind": "literal",
-                      "value": {
-                        "kind": "string",
-                        "value": "binomial"
-                      }
-                    }
-                  ]
-                },
-                "optional": true
-              },
-              {
-                "kind": "spread",
-                "type": {
-                  "kind": "dispatcher",
-                  "parallelIndices": [
-                    {
-                      "kind": "dynamic",
-                      "accessor": [
-                        "type"
-                      ]
-                    }
-                  ],
-                  "registry": "minecraft:rng"
-                }
-              }
-            ]
-          }
-        },
         "subcategory": "struct",
         "members": {
           "type": {
@@ -747,29 +645,6 @@ exports[`mcdoc __fixture__ > dispatcher/random number generator 1`] = `
         },
         "members": {
           "uniform": {
-            "data": {
-              "typeDef": {
-                "kind": "struct",
-                "fields": [
-                  {
-                    "kind": "pair",
-                    "key": "min",
-                    "type": {
-                      "kind": "int"
-                    },
-                    "optional": true
-                  },
-                  {
-                    "kind": "pair",
-                    "key": "max",
-                    "type": {
-                      "kind": "int"
-                    },
-                    "optional": true
-                  }
-                ]
-              }
-            },
             "scopes": {
               "public": [
                 {
@@ -845,29 +720,6 @@ exports[`mcdoc __fixture__ > dispatcher/random number generator 1`] = `
             }
           },
           "%none": {
-            "data": {
-              "typeDef": {
-                "kind": "struct",
-                "fields": [
-                  {
-                    "kind": "pair",
-                    "key": "min",
-                    "type": {
-                      "kind": "int"
-                    },
-                    "optional": true
-                  },
-                  {
-                    "kind": "pair",
-                    "key": "max",
-                    "type": {
-                      "kind": "int"
-                    },
-                    "optional": true
-                  }
-                ]
-              }
-            },
             "scopes": {
               "public": [
                 {
@@ -943,48 +795,6 @@ exports[`mcdoc __fixture__ > dispatcher/random number generator 1`] = `
             }
           },
           "binomial": {
-            "data": {
-              "typeDef": {
-                "kind": "struct",
-                "fields": [
-                  {
-                    "kind": "pair",
-                    "key": "n",
-                    "type": {
-                      "kind": "int",
-                      "valueRange": {
-                        "kind": 0,
-                        "min": 0
-                      }
-                    }
-                  },
-                  {
-                    "kind": "pair",
-                    "key": "p",
-                    "type": {
-                      "kind": "float",
-                      "valueRange": {
-                        "kind": 0,
-                        "min": 0,
-                        "max": 1
-                      }
-                    }
-                  }
-                ],
-                "attributes": [
-                  {
-                    "name": "since",
-                    "value": {
-                      "kind": "literal",
-                      "value": {
-                        "kind": "double",
-                        "value": 1.18
-                      }
-                    }
-                  }
-                ]
-              }
-            },
             "scopes": {
               "public": [
                 {
@@ -1119,12 +929,6 @@ exports[`mcdoc __fixture__ > dispatcher/random number generator 1`] = `
         },
         "members": {
           "rng": {
-            "data": {
-              "typeDef": {
-                "kind": "reference",
-                "path": "::test::RNG"
-              }
-            },
             "scopes": {
               "public": [
                 {
