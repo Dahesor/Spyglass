@@ -60,13 +60,13 @@ describe('SymbolStorage ownership', () => {
 
 	it('preserves a local write target when resolveAlias has no alias to follow', t => {
 		const service = new SymbolService(new SymbolStorage())
-		const table = LocalSymbol.createTable()
-		service.queryInTable(table, doc, 'test', 'local').enter({ usage: { type: 'definition' } })
-		service.queryInTable(table, doc, 'test', 'local').resolveAlias().enter({
+		const target = { kind: 'local', table: LocalSymbol.createTable() } as const
+		service.queryInTable(target, doc, 'test', 'local').enter({ usage: { type: 'definition' } })
+		service.queryInTable(target, doc, 'test', 'local').resolveAlias().enter({
 			usage: { type: 'reference' },
 		})
 		t.assert.equal(
-			service.queryInTable(table, doc, 'test', 'local').symbolView?.reference?.length,
+			service.queryInTable(target, doc, 'test', 'local').symbolView?.reference?.length,
 			1,
 		)
 		t.assert.equal(service.lookup('test', ['local']).symbol, undefined)
@@ -75,16 +75,16 @@ describe('SymbolStorage ownership', () => {
 	it('refreshes a resolved local alias in the global destination category', t => {
 		const service = new SymbolService(new SymbolStorage())
 		service.query(doc, 'target', 'value').enter({ usage: { type: 'definition' } })
-		const table = LocalSymbol.createTable()
-		service.queryInTable(table, doc, 'alias', 'local').enter({
+		const target = { kind: 'local', table: LocalSymbol.createTable() } as const
+		service.queryInTable(target, doc, 'alias', 'local').enter({
 			data: { relations: { aliasOf: { category: 'target', path: ['value'] } } },
 			usage: { type: 'definition' },
 		})
-		const query = service.queryInTable(table, doc, 'alias', 'local').resolveAlias()
+		const query = service.queryInTable(target, doc, 'alias', 'local').resolveAlias()
 		query.enter({ usage: { type: 'reference' } })
 		t.assert.equal(query.category, 'target')
 		t.assert.equal(service.query(doc, 'target', 'value').symbolView?.reference?.length, 1)
-		t.assert.equal(table['target'], undefined)
+		t.assert.equal(target.table['target'], undefined)
 	})
 
 	it('commits delayed members into the current parent after clearing and rebuilding it', t => {

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import {
 	AstNode,
+	LocalSymbol,
 	Logger,
 	Range,
 	Service,
@@ -44,7 +45,7 @@ function file(symbol: Symbol): FileNode<SymbolNode> {
 		type: 'file',
 		range: node.range,
 		children: [node],
-		locals: {},
+		locals: LocalSymbol.createTable(),
 		parserErrors: [],
 	}
 	AstNode.setParents(ans)

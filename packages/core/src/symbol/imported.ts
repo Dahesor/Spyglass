@@ -1,5 +1,5 @@
 import type { SymbolService } from './Service.js'
-import type { Symbol, SymbolMap, SymbolTable, SymbolUsages } from './Symbol.js'
+import type { GlobalSymbolTable, Symbol, SymbolMap, SymbolUsages } from './Symbol.js'
 import {
 	SymbolIsotopeProvider,
 	SymbolIsotopeScope,
@@ -48,7 +48,7 @@ export namespace SymbolImport {
 	/** Merge filtered imports, keeping their metadata identities and shared usages. */
 	export function mergeDependencySymbols(
 		service: SymbolService,
-		table: SymbolTable,
+		table: GlobalSymbolTable,
 		preserveExistingLocations: boolean = false,
 		pendingUsages?: ReadonlyMap<Symbol, SymbolUsages>,
 	): void {
@@ -59,7 +59,7 @@ export namespace SymbolImport {
 
 	function _mergeDependencySymbols(
 		service: SymbolService,
-		table: SymbolTable,
+		table: GlobalSymbolTable,
 		preserveExistingLocations: boolean = false,
 		pendingUsages?: ReadonlyMap<Symbol, SymbolUsages>,
 	): void {

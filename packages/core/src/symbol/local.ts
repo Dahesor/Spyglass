@@ -1,9 +1,8 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
-import { StateProxy } from '../common/StateProxy.js'
 import type { AstNode } from '../node/index.js'
 import type { SymbolAddition, SymbolQuery } from './Query.js'
 import type { SymbolClearOptions, SymbolService } from './Service.js'
-import type { Symbol, SymbolMap, SymbolTable, SymbolView } from './Symbol.js'
+import type { Symbol, SymbolBase, SymbolMap, SymbolTable, SymbolUsages } from './Symbol.js'
 import { SymbolUsageTypes } from './Symbol.js'
 import { SymbolUtil } from './util.js'
 
@@ -12,72 +11,60 @@ export interface LocalSymbolContext {
 	node: AstNode
 }
 
-export interface LocalSymbol extends SymbolView {
+export type LocalSymbolTable = SymbolTable<LocalSymbol>
+
+export interface LocalSymbol extends SymbolBase, SymbolUsages {
 	isLocal: true
 	scopes?: never
+	unresolved?: never
+	desc?: string
+	deprecated?: boolean
 }
-
-const localTables = new WeakSet<SymbolTable>()
-const localMaps = new WeakSet<SymbolMap>()
 
 export const enum LocalSymbolVisibility {
 	Block,
 	File,
 }
 
-/** File and block symbol tables. */
 export namespace LocalSymbol {
 	export function is(symbol: Symbol | undefined): symbol is LocalSymbol {
 		return symbol?.isLocal === true
 	}
-	export function isTable(table: SymbolTable): boolean {
-		return localTables.has(StateProxy.dereference(table))
-	}
-	export function registerTable(table: SymbolTable): void {
-		localTables.add(StateProxy.dereference(table))
-		for (const map of Object.values(table)) {
-			if (map) {
-				registerMap(map)
-			}
-		}
-	}
-	export function registerMap(map: SymbolMap): SymbolMap {
-		localMaps.add(StateProxy.dereference(map))
-		return map
-	}
-	export function isMap(map: SymbolMap | undefined): boolean {
-		return !!map && localMaps.has(StateProxy.dereference(map))
-	}
+
 	export function amendSymbol(
 		service: SymbolService,
 		symbol: LocalSymbol,
 		addition: SymbolAddition,
-		doc: TextDocument,
+		doc: TextDocument | string,
 		contributor: string | undefined,
 	): void {
-		if (addition.data && 'data' in addition.data) {
-			symbol.data = addition.data.data
+		const metadata = addition.data
+		if (metadata && 'data' in metadata) {
+			symbol.data = metadata.data
 		}
-		if (addition.data && 'desc' in addition.data) {
-			symbol.desc = addition.data.desc
+		if (metadata?.relations) {
+			Object.assign(symbol.relations ??= {}, metadata.relations)
 		}
-		if (addition.data && 'deprecated' in addition.data) {
-			symbol.deprecated = addition.data.deprecated
+		if (metadata?.subcategory !== undefined) {
+			symbol.subcategory = metadata.subcategory
+		}
+		if (metadata && 'desc' in metadata) {
+			symbol.desc = metadata.desc
+		}
+		if (metadata && 'deprecated' in metadata) {
+			symbol.deprecated = metadata.deprecated
 		}
 		service.appendSymbolUsage(symbol, addition.usage, doc, contributor, symbol)
 	}
+
 	export function isTrimmable(symbol: LocalSymbol): boolean {
 		return !Object.keys(symbol.members ?? {}).length
 			&& !SymbolUsageTypes.some(type => symbol[type]?.length)
 	}
 
-	/** Create a new local symbol table.
-	 * @returns the table created.
-	 */
-	export function createTable(): SymbolTable {
-		const table: SymbolTable = Object.create(null)
-		registerTable(table)
-		return table
+	/** Create a new local symbol table.*/
+	export function createTable(): LocalSymbolTable {
+		return Object.create(null)
 	}
 
 	/** Clear local contributions from the local symbol table of a given AST node. */
@@ -111,7 +98,7 @@ export namespace LocalSymbol {
 	}
 
 	/** Remove trimmable symbols from the given local symbol table. */
-	export function trim(table: SymbolTable): void {
+	export function trim(table: LocalSymbolTable): void {
 		const trimMap = (map: SymbolMap) => {
 			for (const symbol of Object.values(map)) {
 				if (symbol.members) {
@@ -130,7 +117,7 @@ export namespace LocalSymbol {
 	}
 
 	/** Traverse the local symbol tables from the given AST node up to the root. */
-	export function* getLocalsToRoot(node: AstNode): Generator<SymbolTable> {
+	export function* getLocalsToRoot(node: AstNode): Generator<LocalSymbolTable> {
 		let current: AstNode | undefined = node
 		while (current) {
 			if (current.locals) {
@@ -141,7 +128,7 @@ export namespace LocalSymbol {
 	}
 
 	/** Traverse the local symbol tables from the given AST node down to the leaves. */
-	export function* getLocalsToLeaves(node: AstNode): Generator<SymbolTable> {
+	export function* getLocalsToLeaves(node: AstNode): Generator<LocalSymbolTable> {
 		if (node.locals) {
 			yield node.locals
 		}
@@ -151,13 +138,13 @@ export namespace LocalSymbol {
 	}
 
 	/**
-	 * Find the symbol table to use accroding to the node and visibility
+	 * Find the destination for an explicit file or block declaration.
 	 * @throws if no suitable symbol table is found.
 	 * @param node The AST node
 	 * @param visibility
-	 * @returns The table that this node should writs to
+	 * @returns The selected local table.
 	 */
-	function findTable(node: AstNode, visibility: LocalSymbolVisibility): SymbolTable {
+	function findTable(node: AstNode, visibility: LocalSymbolVisibility): LocalSymbolTable {
 		let current: AstNode | undefined = node
 		while (
 			current && (visibility === LocalSymbolVisibility.File
@@ -181,7 +168,6 @@ export namespace LocalSymbol {
 		...path: string[]
 	): SymbolQuery {
 		const table = findTable(doc.node, scope)
-		registerTable(table)
-		return service.queryInTable(table, doc.doc, category, ...path)
+		return service.queryInTable({ kind: 'local', table }, doc.doc, category, ...path)
 	}
 }

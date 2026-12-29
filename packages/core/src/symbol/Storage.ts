@@ -1,4 +1,4 @@
-import type { Symbol, SymbolLocation, SymbolTable } from './Symbol.js'
+import type { GlobalSymbolTable, Symbol, SymbolLocation } from './Symbol.js'
 import { SymbolPath } from './Symbol.js'
 import { SymbolUtil } from './util.js'
 import type { ResourceLocationResolver } from './util/visibility.js'
@@ -15,7 +15,7 @@ export class SymbolStorage {
 	readonly #cache = new Map<string | undefined, UriSymbolCache>()
 
 	constructor(
-		readonly global: SymbolTable = {},
+		readonly global: GlobalSymbolTable = {},
 		readonly resolveResourceLocation?: ResourceLocationResolver,
 	) {
 		this.rebuildIndex()

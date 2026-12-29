@@ -6,7 +6,7 @@ import {
 	Uri,
 } from '../common/index.js'
 import type { PosRangeLanguageError } from '../source/index.js'
-import type { UnlinkedSymbolTable } from '../symbol/index.js'
+import type { GlobalSymbolTable, UnlinkedSymbolTable } from '../symbol/index.js'
 import { SymbolTable } from '../symbol/index.js'
 import { ArchiveUriSupporter } from './FileService.js'
 import type { RootUriString } from './fileUtil.js'
@@ -57,7 +57,7 @@ interface CacheFile {
 }
 
 interface LoadResult {
-	symbols: SymbolTable
+	symbols: GlobalSymbolTable
 }
 
 interface ValidateResult {

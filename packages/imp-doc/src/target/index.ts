@@ -278,7 +278,7 @@ class FunctionDocTarget extends RegistryDocTarget {
 				)
 				return
 			}
-			if (node.access?.[0]?.visibility === core.SymbolIsotopeScope.Local) {
+			if (node.access?.[0]?.visibility === 'local') {
 				ctx.symbols.clear({
 					uri: ctx.doc.uri,
 					contributor: 'uri_binder',

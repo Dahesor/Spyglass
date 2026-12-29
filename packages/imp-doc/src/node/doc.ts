@@ -8,7 +8,7 @@ export type DocAccess =
 	}
 	| {
 		visibility:
-			| typeof core.SymbolIsotopeScope.Local
+			| 'local'
 			| typeof core.SymbolIsotopeScope.Internal
 			| typeof core.SymbolIsotopeScope.Public
 		overrideLevel?: number

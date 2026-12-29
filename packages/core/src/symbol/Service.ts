@@ -1,38 +1,29 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
-import type { ResourceLocation } from '../common/index.js'
-import { Range } from '../source/index.js'
-import { LocalSymbol, type LocalSymbolContext } from './local.js'
-import {
-	type SymbolAddition,
-	type SymbolAdditionUsage,
-	SymbolAdditionUsageWithNode,
-	SymbolQuery,
-} from './Query.js'
+import { LocalSymbol, type LocalSymbolContext, type LocalSymbolTable } from './local.js'
+import { type SymbolAddition, type SymbolAdditionUsage, SymbolQuery } from './Query.js'
 import type { SymbolStorage } from './Storage.js'
 import type {
 	AllCategory,
+	GlobalSymbolTable,
 	Symbol,
 	SymbolLocationBuiltInContributor,
 	SymbolMap,
-	SymbolTable,
 	SymbolUsages,
 	SymbolUsageType,
 	SymbolView,
 } from './Symbol.js'
-import {
-	SymbolGlobalScopeTypes,
-	SymbolLocation,
-	SymbolPath,
-	SymbolRestrictedScopeTypes,
-	SymbolUsageTypes,
-} from './Symbol.js'
+import { SymbolLocation, SymbolPath, SymbolUsageTypes } from './Symbol.js'
 import type { LookupResult } from './util.js'
 import { SymbolUtil } from './util.js'
 import { Isotope } from './util/isotope.js'
-import { matchesVisibility } from './util/visibility.js'
+
+export type SymbolTableTarget =
+	| { kind: 'local'; table: LocalSymbolTable }
+	| { kind: 'global'; table: GlobalSymbolTable }
 
 /** A resolved write destination. The caller should keep its fields consistent. */
 export interface SymbolWriteTarget {
+	kind: SymbolTableTarget['kind']
 	parentSymbol?: Symbol
 	/** The selected table's category map, or the parent symbol's members. */
 	map: SymbolMap
@@ -57,7 +48,7 @@ export interface SymbolClearOptions {
 }
 
 /** A light weighted service for managing symbol contribution and pending edits.
- * Holds a reference to a {@link SymbolStorage}, which has a {@link SymbolTable} inside.
+ * Holds a reference to a {@link SymbolStorage}, which has a {@link GlobalSymbolTable} inside.
  * Does not own the symbol table.
  */
 export class SymbolService {
@@ -128,10 +119,10 @@ export class SymbolService {
 	}
 
 	/** Set the delay mode.
-	 * @param new_mode Whether to enable delay mode.
+	 * @param delayed Whether to enable delay mode.
 	 */
-	setDelayMode(new_mode: boolean): SymbolService {
-		this.#isDelayModeOn = new_mode
+	setDelayMode(delayed: boolean): SymbolService {
+		this.#isDelayModeOn = delayed
 		return this
 	}
 
@@ -175,10 +166,11 @@ export class SymbolService {
 	}
 
 	/**
-	 * @returns a {@link SymbolQuery} object.
+	 * Query from the nearest AST scope when given a node, or from the global table otherwise.
+	 *
 	 * @param doc A {@link TextDocument}, a {@link LocalSymbolContext}, or a string URI.
 	 * It is used to both check the visibility of symbols and serve as the location of future entered symbol usages.
-	 * If a URI is provided, it will use `[0, 0)` as `node.range`.
+	 * With only a URI, file and archive usages have zero-width ranges at the start of the document.
 	 */
 	query(
 		doc: LocalSymbolContext | TextDocument | string,
@@ -196,58 +188,31 @@ export class SymbolService {
 		...path: string[]
 	): SymbolQuery {
 		if (typeof doc !== 'string' && 'doc' in doc) {
-			// Search local tables first and go up to the root, then global table.
-			for (const table of LocalSymbol.getLocalsToRoot(doc.node)) {
-				if (SymbolUtil.lookupInTable(table, category, path).symbol) {
-					return this.createQuery(table, doc.doc, category, path)
-				}
-			}
-			return this.createQuery(this.storage.global, doc.doc, category, path)
+			return new SymbolQuery(
+				this,
+				{ kind: 'lexical', node: doc.node },
+				doc.doc,
+				category,
+				path,
+				this.#currentContributor,
+			)
 		}
-		return this.createQuery(this.storage.global, doc, category, path)
+		return this.queryInTable(
+			{ kind: 'global', table: this.storage.global },
+			doc,
+			category,
+			...path,
+		)
 	}
 
-	/** @returns a {@link SymbolQuery} object against an explicitly selected table. */
+	/** Query an explicit declaration destination without lexical fallback. */
 	queryInTable(
-		table: SymbolTable,
+		target: SymbolTableTarget,
 		doc: TextDocument | string,
 		category: string,
 		...path: string[]
 	): SymbolQuery {
-		return this.createQuery(table, doc, category, path)
-	}
-
-	private createQuery(
-		table: SymbolTable,
-		doc: TextDocument | string,
-		category: string,
-		path: readonly string[],
-	): SymbolQuery {
-		const local = table !== this.storage.global && LocalSymbol.isTable(table)
-		if (local) {
-			LocalSymbol.registerMap(SymbolUtil.ensureCategory(table, category))
-		}
-		const lookup = (category: string, path: readonly string[]) =>
-			SymbolUtil.lookupInTable(table, category, path)
-		const { parentSymbol, parentMap, symbol } = lookup(category, path)
-		const visible = symbol
-			? this.isVisible(symbol, SymbolUtil.toUri(doc))
-			: true
-		return new SymbolQuery({
-			category,
-			doc,
-			contributor: this.#currentContributor,
-			map: visible ? parentMap : undefined,
-			parentSymbol,
-			path,
-			symbol: visible ? symbol : undefined,
-			service: this,
-			lookup,
-			getRootMap: () => {
-				const map = SymbolUtil.ensureCategory(table, category)
-				return local ? LocalSymbol.registerMap(map) : map
-			},
-		})
+		return new SymbolQuery(this, target, doc, category, path, this.#currentContributor)
 	}
 
 	/** Look up a symbol in the storage. */
@@ -315,16 +280,7 @@ export class SymbolService {
 		doc: LocalSymbolContext,
 		path: readonly string[] = [],
 	): SymbolMap {
-		const symbols =
-			this.queryInTable(this.storage.global, doc.doc, category, ...path).visibleMembers
-		for (const table of [...LocalSymbol.getLocalsToRoot(doc.node)].reverse()) {
-			const result = SymbolUtil.lookupInTable(table, category, path)
-			const members = path.length ? result.symbol?.members : SymbolUtil.own(table, category)
-			for (const [key, symbol] of Object.entries(members ?? {})) {
-				SymbolUtil.put(symbols, key, symbol)
-			}
-		}
-		return symbols
+		return this.query(doc, category, ...path).visibleMembers
 	}
 
 	/**
@@ -399,7 +355,7 @@ export class SymbolService {
 	enterMap(
 		target: SymbolWriteTarget,
 		addition: SymbolAddition,
-		doc: TextDocument,
+		doc: TextDocument | string,
 		contributor: string | undefined,
 	): Symbol {
 		const { map, identifier } = target
@@ -426,12 +382,12 @@ export class SymbolService {
 	createSymbol(
 		target: SymbolWriteTarget,
 		addition: SymbolAddition,
-		doc: TextDocument,
+		doc: TextDocument | string,
 		contributor: string | undefined,
 	): Symbol {
 		const { category, parentSymbol, map: parentMap, path, identifier } = target
 		const ans = SymbolUtil.put<Symbol>(parentMap, identifier, {
-			...(LocalSymbol.isMap(parentMap) || LocalSymbol.is(parentSymbol)
+			...(target.kind === 'local'
 				? { isLocal: true as const }
 				: {}),
 			category,
@@ -459,13 +415,13 @@ export class SymbolService {
 	amendSymbol(
 		symbol: Symbol,
 		addition: SymbolAddition,
-		doc: TextDocument,
+		doc: TextDocument | string,
 		contributor: string | undefined,
 	): void {
-		this.amendSymbolMetadata(symbol, addition.data)
 		if (LocalSymbol.is(symbol)) {
 			LocalSymbol.amendSymbol(this, symbol, addition, doc, contributor)
 		} else {
+			this.amendSymbolMetadata(symbol, addition.data)
 			Isotope.amendSymbol(this, symbol, addition, doc, contributor)
 		}
 	}
@@ -486,7 +442,7 @@ export class SymbolService {
 	appendSymbolUsage(
 		symbol: Symbol,
 		addition: SymbolAdditionUsage | undefined,
-		doc: TextDocument,
+		doc: TextDocument | string,
 		contributor: string | undefined,
 		usages: SymbolUsages,
 		isotopeIdentifier?: string,
@@ -494,9 +450,7 @@ export class SymbolService {
 		if (addition) {
 			const type = addition.type ?? 'reference'
 			const arr = (usages[type] ??= [])
-			const range = Range.get(
-				(SymbolAdditionUsageWithNode.is(addition) ? addition.node : addition.range) ?? 0,
-			)
+			const range = addition.node ?? addition.range ?? 0
 			const location = SymbolLocation.create(doc, range, addition.fullRange, contributor, {
 				isotopeIdentifier,
 				accessType: addition.accessType,
@@ -505,12 +459,6 @@ export class SymbolService {
 				...(addition.fromFile ? { fromFile: true } : {}),
 				...(addition.followDocScope ? { followDocScope: true } : {}),
 			})
-			if (!doc.uri.startsWith('file:') && !doc.uri.startsWith('archive:')) {
-				delete location.range
-				delete location.posRange
-				delete location.fullRange
-				delete location.fullPosRange
-			}
 			arr.push(location)
 			if (addition.node) {
 				addition.node.symbol = symbol
@@ -525,7 +473,6 @@ export class SymbolService {
 	 * @returns The ultimate symbol being pointed by the passed-in `symbol`'s alias.
 	 */
 	resolveAlias(symbol: Symbol | undefined): Symbol | undefined {
-		symbol = symbol && Isotope.rawSymbol(symbol)
 		if (!symbol?.relations?.aliasOf) {
 			return symbol
 		}
@@ -560,68 +507,47 @@ export class SymbolService {
 
 	/** @returns A {@link SymbolView} from the given URI context. */
 	viewFromContext(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
-		if (!symbol || LocalSymbol.is(symbol)) {
-			return symbol
+		if (!symbol || (symbol.parentSymbol && !this.isVisible(symbol.parentSymbol, uri))) {
+			return undefined
 		}
-		symbol = Isotope.rawSymbol(symbol)
-		const isotope = Isotope.selectIsotope(symbol, uri, this.storage.resolveResourceLocation)
-		const usages = isotope?.usages ?? Isotope.unresolvedOnly(symbol)
+		const isLocal = LocalSymbol.is(symbol)
+		const isotope = isLocal
+			? undefined
+			: Isotope.selectIsotope(symbol, uri, this.storage.resolveResourceLocation)
+		const usages = isLocal ? symbol : isotope?.usages ?? Isotope.unresolvedOnly(symbol)
 		if (!usages) {
 			return undefined
 		}
-		const view: SymbolView = {
-			...symbol,
-			desc: isotope?.desc,
-			data: isotope?.data,
-			deprecated: isotope?.deprecated,
+		const metadata = isLocal ? symbol : isotope
+		return {
+			symbol,
+			category: symbol.category,
+			path: symbol.path,
+			identifier: symbol.identifier,
+			subcategory: symbol.subcategory,
+			relations: symbol.relations,
+			desc: metadata?.desc,
+			data: metadata?.data,
+			deprecated: metadata?.deprecated,
+			declaration: usages.declaration,
+			definition: usages.definition,
+			implementation: usages.implementation,
+			reference: usages.reference,
+			typeDefinition: usages.typeDefinition,
 		}
-		for (const usage of SymbolUsageTypes) {
-			view[usage] = usages[usage]
-		}
-		Isotope.registerContextualView(view, symbol)
-		return view
 	}
 
 	/** @returns Whether the symbol is visible from the given URI. */
 	isVisible(symbol: Symbol, uri: string | undefined): boolean {
-		if (LocalSymbol.is(symbol)) {
-			return true
-		}
-		symbol = Isotope.rawSymbol(symbol)
-		if (Isotope.unresolvedOnly(symbol)) {
-			return true
-		}
-		const scopes = symbol.scopes
-		if (symbol.category === 'mcdoc' || symbol.category === 'mcdoc/dispatcher') {
-			return !!scopes?.public?.length
-		}
-		if (SymbolGlobalScopeTypes.some(key => scopes?.[key]?.length)) {
-			return true
-		}
-		if (!uri || !SymbolRestrictedScopeTypes.some(key => scopes?.[key]?.length)) {
-			return false
-		}
-		let location: ResourceLocation | undefined
-		let resolved = false
-		for (const key of SymbolRestrictedScopeTypes) {
-			for (const isotope of scopes?.[key] ?? []) {
-				const visibility = isotope.visibleWithin
-				if (!visibility?.length) {
-					continue
-				}
-				if (
-					!resolved
-					&& visibility.some(rule => rule.namespace !== undefined || rule.path !== undefined)
-				) {
-					location = this.storage.resolveResourceLocation?.(uri)
-					resolved = true
-				}
-				if (matchesVisibility(visibility, uri, location)) {
-					return true
-				}
+		for (let current: Symbol | undefined = symbol; current; current = current.parentSymbol) {
+			if (
+				!current.isLocal && !Isotope.unresolvedOnly(current)
+				&& !Isotope.selectIsotope(current, uri, this.storage.resolveResourceLocation)
+			) {
+				return false
 			}
 		}
-		return false
+		return true
 	}
 
 	/** @returns Whether the file symbol exists but is inaccessible from the given URI. */

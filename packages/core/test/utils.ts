@@ -29,6 +29,7 @@ import type {
 	ColorToken,
 	Externals,
 	FileNode,
+	GlobalSymbolTable,
 	LanguageError,
 	Parser,
 	ProjectData,
@@ -200,7 +201,7 @@ export interface SimpleProjectState {
 
 export class SimpleProject {
 	readonly #colorTokens: ColorToken[] = []
-	readonly #global: SymbolTable = Object.create(null)
+	readonly #global: GlobalSymbolTable = Object.create(null)
 	#nodes: Record<string, FileNode<AstNode>> = Object.create(null)
 
 	readonly #symbolStorage = new SymbolStorage(this.#global)

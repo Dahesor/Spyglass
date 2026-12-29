@@ -44,7 +44,7 @@ function setup(category = 'function', ext = '.mcfunction', delayed = false) {
 		get symbols() {
 			return symbols
 		},
-		reload(table: core.SymbolTable) {
+		reload(table: core.GlobalSymbolTable) {
 			project.symbolStorage = new core.SymbolStorage(
 				table,
 				project.symbolStorage.resolveResourceLocation,

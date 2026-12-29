@@ -138,16 +138,13 @@ export namespace SymbolUtil {
 	}
 
 	function locationsFor(
-		symbol: DeepReadonly<Symbol> | undefined,
+		symbol: DeepReadonly<Symbol | SymbolView> | undefined,
 	): DeepReadonly<Partial<Record<SymbolUsageType, SymbolLocation[]>>> {
 		if (!symbol) {
 			return {}
 		}
-		if (LocalSymbol.is(symbol as Symbol)) {
-			return symbol as SymbolView
-		}
-		if (Isotope.isContextualView(symbol as Symbol)) {
-			return symbol as SymbolView
+		if ('symbol' in symbol || symbol.isLocal) {
+			return symbol
 		}
 		const raw = symbol as Symbol
 		const isotope = Isotope.selectIsotope(raw, undefined)
@@ -157,7 +154,7 @@ export namespace SymbolUtil {
 	/**
 	 * @returns If the symbol has declarations, definitions, or implementations.
 	 */
-	export function isDeclared(symbol: DeepReadonly<Symbol> | undefined): boolean {
+	export function isDeclared(symbol: DeepReadonly<Symbol | SymbolView> | undefined): boolean {
 		const view = locationsFor(symbol)
 		return !!(view.declaration?.length || view.definition?.length || view.implementation?.length)
 	}
@@ -165,7 +162,9 @@ export namespace SymbolUtil {
 	/**
 	 * @returns If the symbol has definitions, or declarations and implementations.
 	 */
-	export function isDefined(symbol: DeepReadonly<Symbol> | undefined): symbol is Symbol {
+	export function isDefined<T extends DeepReadonly<Symbol | SymbolView>>(
+		symbol: T | undefined,
+	): symbol is T {
 		const view = locationsFor(symbol)
 		return !!(view.definition?.length
 			|| (view.declaration?.length && view.implementation?.length))
@@ -174,7 +173,9 @@ export namespace SymbolUtil {
 	/**
 	 * @returns If the symbol has implementations or definitions.
 	 */
-	export function isImplemented(symbol: DeepReadonly<Symbol> | undefined): symbol is Symbol {
+	export function isImplemented<T extends DeepReadonly<Symbol | SymbolView>>(
+		symbol: T | undefined,
+	): symbol is T {
 		const view = locationsFor(symbol)
 		return !!(view.implementation?.length || view.definition?.length)
 	}
@@ -182,21 +183,25 @@ export namespace SymbolUtil {
 	/**
 	 * @returns If the symbol has references.
 	 */
-	export function isReferenced(symbol: DeepReadonly<Symbol> | undefined): symbol is Symbol {
+	export function isReferenced<T extends DeepReadonly<Symbol | SymbolView>>(
+		symbol: T | undefined,
+	): symbol is T {
 		return !!locationsFor(symbol).reference?.length
 	}
 
 	/**
 	 * @returns If the symbol has type definitions.
 	 */
-	export function isTypeDefined(symbol: DeepReadonly<Symbol> | undefined): symbol is Symbol {
+	export function isTypeDefined<T extends DeepReadonly<Symbol | SymbolView>>(
+		symbol: T | undefined,
+	): symbol is T {
 		return !!locationsFor(symbol).typeDefinition?.length
 	}
 
 	/**
 	 * @throws If the symbol has no declarations, definitions, or implementations.
 	 */
-	export function getDeclaredLocation(symbol: DeepReadonly<Symbol>): SymbolLocation {
+	export function getDeclaredLocation(symbol: DeepReadonly<Symbol | SymbolView>): SymbolLocation {
 		const view = locationsFor(symbol)
 		return (view.declaration?.[0] ?? view.definition?.[0] ?? view.implementation?.[0] ?? (() => {
 			throw new Error(
@@ -278,9 +283,12 @@ export namespace SymbolFormatter {
 		return ans.join(`\n${indent}------------\n`)
 	}
 
-	export function stringifySymbol(symbol: Symbol | undefined, indent = ''): string {
+	export function stringifySymbol(symbol: Symbol | SymbolView | undefined, indent = ''): string {
 		if (!symbol) {
 			return 'undefined'
+		}
+		if ('symbol' in symbol) {
+			symbol = symbol.symbol
 		}
 		const ans: string[] = []
 		assertEqual(symbol.path[symbol.path.length - 1], symbol.identifier)

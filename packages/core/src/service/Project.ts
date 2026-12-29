@@ -20,8 +20,8 @@ import type { PosRangeLanguageError } from '../source/index.js'
 import { LanguageError, Range, Source } from '../source/index.js'
 import { SymbolImport } from '../symbol/imported.js'
 import {
+	type GlobalSymbolTable,
 	LocalSymbol,
-	type SymbolMap,
 	SymbolPath,
 	SymbolService,
 	SymbolStorage,
@@ -1044,7 +1044,7 @@ export class Project extends EventDispatcher<{
 				continue
 			}
 			const deleted = new Set<string | symbol>()
-			const map: SymbolMap = new Proxy<SymbolMap>(Object.create(null), {
+			const map: typeof source = new Proxy<typeof source>(Object.create(null), {
 				get: (target, key, receiver) => {
 					if (
 						typeof key !== 'string' || Object.hasOwn(target, key) || deleted.has(key)
@@ -1578,7 +1578,7 @@ export class Project extends EventDispatcher<{
 		await this.#configService.onEditorConfigurationUpdate(editorConfiguration)
 	}
 
-	private createSymbolStorage(table: SymbolTable): SymbolStorage {
+	private createSymbolStorage(table: GlobalSymbolTable): SymbolStorage {
 		let context: ContextBase | undefined
 		return new SymbolStorage(table, uri => {
 			if (!context || context.roots !== this.roots || context.project !== this.ctx) {

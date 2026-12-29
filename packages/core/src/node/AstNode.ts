@@ -2,7 +2,7 @@ import binarySearch from 'binary-search'
 import type { DeepReadonly } from '../common/index.js'
 import type { Color, FormattableColor } from '../processor/index.js'
 import { Range } from '../source/index.js'
-import type { Symbol, SymbolTable } from '../symbol/index.js'
+import type { LocalSymbolTable, Symbol } from '../symbol/index.js'
 
 export interface AstNode {
 	type: string
@@ -12,7 +12,7 @@ export interface AstNode {
 	 */
 	children?: AstNode[]
 	parent?: AstNode
-	locals?: SymbolTable
+	locals?: LocalSymbolTable
 	symbol?: Symbol
 	hover?: string
 	/**

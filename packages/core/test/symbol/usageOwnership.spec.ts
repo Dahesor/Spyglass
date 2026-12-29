@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test'
 import {
+	type GlobalSymbolTable,
 	SymbolImport,
 	SymbolIsotopeProvider as Provider,
 	SymbolIsotopeScope as Scope,
@@ -13,7 +14,7 @@ const definition = 'file:///src/def.mcfunction'
 const consumer = 'file:///src/use.mcfunction'
 const outside = 'file:///other/use.mcfunction'
 
-function create(table: SymbolTable = {}) {
+function create(table: GlobalSymbolTable = {}) {
 	return new SymbolService(new SymbolStorage(table))
 }
 

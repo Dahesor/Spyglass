@@ -8,7 +8,6 @@ import type {
 	SymbolLocation,
 	SymbolUsages,
 	SymbolUsageType,
-	SymbolView,
 } from '../Symbol.js'
 import {
 	SymbolIsotopeProvider,
@@ -23,7 +22,6 @@ export interface SymbolIsotopeAddition {
 	data?: Partial<Omit<SymbolIsotope, 'usages' | 'identifier'>>
 	usage?: SymbolAdditionUsage
 }
-const contextualSymbols = new WeakMap<Symbol, Symbol>()
 
 interface PendingDocUsage {
 	owner: SymbolUsages
@@ -37,16 +35,6 @@ function fileUsageKey(location: SymbolLocation, type: SymbolUsageType): string {
 
 /** Isotope storage, visibility and doc contribution reconciliation. */
 export namespace Isotope {
-	export function rawSymbol(symbol: Symbol): Symbol {
-		return contextualSymbols.get(symbol) ?? symbol
-	}
-	export function registerContextualView(view: SymbolView, symbol: Symbol): void {
-		contextualSymbols.set(view, symbol)
-	}
-	export function isContextualView(symbol: Symbol): boolean {
-		return contextualSymbols.has(symbol)
-	}
-
 	/**
 	 * Amend the given symbol with the provided addition
 	 * @param symbol The symbol to be amended.
@@ -58,9 +46,10 @@ export namespace Isotope {
 		service: SymbolService,
 		symbol: Symbol,
 		addition: SymbolAddition,
-		doc: TextDocument,
+		doc: TextDocument | string,
 		contributor: string | undefined,
 	): void {
+		const uri = typeof doc === 'string' ? doc : doc.uri
 		const scope = addition.data?.scope ?? SymbolIsotopeScope.Public
 		const usage = addition.usage
 		const hasMetadata = addition.data
@@ -71,7 +60,7 @@ export namespace Isotope {
 		if (usage && !hasMetadata) {
 			const isReference = (usage.type ?? 'reference') === 'reference'
 			if (isReference || usage.followDocScope) {
-				const selected = selectIsotope(symbol, doc.uri, service.storage.resolveResourceLocation)
+				const selected = selectIsotope(symbol, uri, service.storage.resolveResourceLocation)
 				if (selected || isReference) {
 					// A command can supply an implicit implementation. A bare reference never can.
 					service.appendSymbolUsage(
@@ -93,7 +82,7 @@ export namespace Isotope {
 				: SymbolIsotopeProvider.Regular)
 		const identifier = symbol.category === 'mcdoc' || symbol.category === 'mcdoc/dispatcher'
 			? 'regular'
-			: JSON.stringify([source, doc.uri, contributor])
+			: JSON.stringify([source, uri, contributor])
 		writeIsotope(
 			service,
 			symbol,
@@ -102,7 +91,7 @@ export namespace Isotope {
 				data: {
 					scope,
 					source,
-					origin: { uri: doc.uri, contributor },
+					origin: { uri, contributor },
 					...(addition.data && 'desc' in addition.data ? { desc: addition.data.desc } : {}),
 					...(addition.data && 'deprecated' in addition.data
 						? { deprecated: addition.data.deprecated }
@@ -125,7 +114,7 @@ export namespace Isotope {
 		symbol: Symbol,
 		identifier: string,
 		addition: SymbolIsotopeAddition,
-		doc: TextDocument,
+		doc: TextDocument | string,
 		contributor: string | undefined,
 	): SymbolIsotope {
 		const firstFileDefinition = !symbol.scopes && addition.usage?.fromFile
@@ -157,9 +146,6 @@ export namespace Isotope {
 	): SymbolIsotope {
 		if (symbol.isLocal) {
 			throw new Error('Local symbols do not support isotopes.')
-		}
-		if (data && 'scope' in data && data.scope === undefined) {
-			throw new Error('An isotope scope cannot be undefined.')
 		}
 		if (data && 'source' in data && data.source === undefined) {
 			throw new Error('An isotope source cannot be undefined.')
@@ -505,7 +491,6 @@ export namespace Isotope {
 
 	/** @returns List of all isotopes of the given symbol */
 	export function allIsotopesOf(symbol: Symbol): SymbolIsotope[] {
-		symbol = contextualSymbols.get(symbol) ?? symbol
 		const result: SymbolIsotope[] = []
 		for (const key of SymbolScopeTypes) {
 			for (const isotope of symbol.scopes?.[key] ?? []) {
@@ -517,7 +502,6 @@ export namespace Isotope {
 
 	/** Returns each usage storage object once, even when multiple isotopes share it. */
 	export function allDistinctUsages(symbol: Symbol): SymbolUsages[] {
-		symbol = rawSymbol(symbol)
 		const isotopes = allIsotopesOf(symbol)
 		const owners = isotopes.length <= 1
 			? isotopes.map(isotope => isotope.usages)
@@ -533,7 +517,6 @@ export namespace Isotope {
 		uri: string | undefined,
 		resolve?: ResourceLocationResolver,
 	): SymbolIsotope | undefined {
-		symbol = contextualSymbols.get(symbol) ?? symbol
 		const scopes = symbol.scopes
 		if (symbol.category === 'mcdoc' || symbol.category === 'mcdoc/dispatcher') {
 			return scopes?.public?.[0]

@@ -760,7 +760,7 @@ describe('doc directive descriptions', () => {
 				type: 'file',
 				range: core.Range.create(0, text.length),
 				children: [node],
-				locals: {},
+				locals: core.LocalSymbol.createTable(),
 				parserErrors: ctx.err.errors,
 			}
 			core.AstNode.setParents(file)

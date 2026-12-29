@@ -1,5 +1,5 @@
 import { SymbolFormatter, SymbolService, SymbolStorage } from '@spyglassmc/core'
-import type { SymbolTable } from '@spyglassmc/core'
+import type { GlobalSymbolTable } from '@spyglassmc/core'
 import { describe, it } from 'node:test'
 
 describe('SymbolUtil', () => {
@@ -20,7 +20,7 @@ describe('SymbolUtil', () => {
 	describe('clear()', () => {
 		it('Should clear all', (t) => {
 			// Set up the symbol table.
-			const global: SymbolTable = {}
+			const global: GlobalSymbolTable = {}
 			const symbols = new SymbolService(new SymbolStorage(global))
 			symbols.query(fileUri, 'mcdoc', 'ShouldBeKept1').enter({
 				usage: { type: 'definition' },

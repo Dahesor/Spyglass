@@ -21,7 +21,7 @@ export function declareDocSymbol(
 		fromDocDeclaration: true,
 	}
 	const policies = node.access ?? [{ visibility: core.SymbolIsotopeScope.Public }]
-	const local = policies[0]?.visibility === core.SymbolIsotopeScope.Local
+	const local = policies[0]?.visibility === 'local'
 	const query = local
 		? core.LocalSymbol.queryInsideScope(
 			ctx.symbols,
@@ -38,6 +38,9 @@ export function declareDocSymbol(
 		})
 	}
 	for (const access of policies) {
+		if (access.visibility === 'local') {
+			continue
+		}
 		query.enterIsotope(`doc:${ctx.doc.uri}:${node.range.start}:${access.visibility}`, {
 			data: {
 				scope: access.visibility ?? core.SymbolIsotopeScope.Public,
@@ -102,8 +105,8 @@ export const bindDoc = core.AsyncBinder.create<DocNode>(async (node, ctx) => {
 const defaultAccess: DocAccess[] = [{ visibility: core.SymbolIsotopeScope.Public }]
 
 function resolveDocAccess(node: DocNode, ctx: core.BinderContext): DocAccess[] {
-	const { Public, Internal, Private, Protected, Local } = core.SymbolIsotopeScope
-	const seenScopes = new Set<core.IsotopeScope>()
+	const { Public, Internal, Private, Protected } = core.SymbolIsotopeScope
+	const seenScopes = new Set<core.IsotopeScope | 'local'>()
 	const privateRules = new Map<string, core.IsotopeVisibility>()
 	const protectedRules = new Map<string, core.IsotopeVisibility>()
 	const accessModifierSeen = new Set<string>()
@@ -156,7 +159,7 @@ function resolveDocAccess(node: DocNode, ctx: core.BinderContext): DocAccess[] {
 			overrideLevel,
 		})
 	}
-	return policies.length ? policies : [{ visibility: Local, overrideLevel }]
+	return policies.length ? policies : [{ visibility: 'local', overrideLevel }]
 }
 
 function handleDocDirective(

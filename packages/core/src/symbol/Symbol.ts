@@ -1,11 +1,11 @@
 import rfdc from 'rfdc'
+import type { LocalSymbol } from './local.js'
 // import { TypedEmitter } from 'tiny-typed-emitter'
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type { DeepReadonly } from '../common/index.js'
 import { isIterable } from '../common/index.js'
 import { bigintJsonLosslessReplacer, bigintJsonLosslessReviver } from '../common/json.js'
-import type { RangeLike } from '../source/index.js'
-import { Location, PositionRange, Range } from '../source/index.js'
+import { Location, type PositionRange, Range, type RangeLike } from '../source/index.js'
 
 // #region Mcdoc Categories
 export const McdocCategories = Object.freeze(['mcdoc', 'mcdoc/dispatcher'] as const)
@@ -367,10 +367,6 @@ export const IsotopeScopesGlobal = {
 } as const
 
 export const SymbolIsotopeScope = {
-	/** Visible within single file.
-	 * A local scoped isotope should not be record in the global symbol table.
-	 */
-	Local: -1,
 	/** Visible within this project with constraints; not exported. */
 	Private: 0,
 	/** Visible with constraints; exported. */
@@ -386,9 +382,11 @@ export interface SymbolPath {
 	path: readonly string[]
 }
 export namespace SymbolPath {
-	export function fromSymbol(symbol: DeepReadonly<Symbol>): SymbolPath
-	export function fromSymbol(symbol: DeepReadonly<Symbol> | undefined): SymbolPath | undefined
-	export function fromSymbol(symbol: DeepReadonly<Symbol> | undefined): SymbolPath | undefined {
+	export function fromSymbol(symbol: DeepReadonly<SymbolPath>): SymbolPath
+	export function fromSymbol(symbol: DeepReadonly<SymbolPath> | undefined): SymbolPath | undefined
+	export function fromSymbol(
+		symbol: DeepReadonly<SymbolPath> | undefined,
+	): SymbolPath | undefined {
 		return symbol ? { category: symbol.category, path: symbol.path } : undefined
 	}
 
@@ -528,9 +526,9 @@ export namespace SymbolUsageType {
 	}
 }
 
-export interface Symbol extends SymbolMetadata {
-	/** Present only on symbols stored in AST local tables. */
-	isLocal?: true
+export type Symbol = LocalSymbol | GlobalSymbol
+
+export interface SymbolBase extends SymbolMetadata {
 	/**
 	 * The main category of this {@link Symbol}. Symbols in different categories are definitely
 	 * independent with each other. e.g. advancements and functions.
@@ -544,15 +542,23 @@ export interface Symbol extends SymbolMetadata {
 	 */
 	parentSymbol?: Symbol
 	path: readonly string[]
+}
+
+export interface GlobalSymbol extends SymbolBase {
+	isLocal?: false
 	scopes?: Partial<Record<SymbolScopeType, SymbolIsotope[]>>
-	/** Local references with no visible provider. These remain indexed but are never exported. */
+	/** references to an unreachable target */
 	unresolved?: Pick<SymbolUsages, 'reference'>
 }
 
 /** A read-only contextual projection of the symbol */
-export interface SymbolView extends Symbol, SymbolUsages {
-	deprecated?: boolean
-	desc?: string
+export interface SymbolView
+	extends Readonly<SymbolUsages>, Readonly<SymbolMetadata>, Readonly<SymbolPath>
+{
+	readonly symbol: Symbol
+	readonly identifier: string
+	readonly deprecated?: boolean
+	readonly desc?: string
 }
 
 export namespace Symbol {
@@ -652,36 +658,53 @@ export interface SymbolLocation extends SymbolLocationMetadata {
 	contributor?: string
 }
 export namespace SymbolLocation {
-	/* istanbul ignore next */
+	/**
+	 * Records ranges for `file:` and `archive:` documents only. With just a URI, each
+	 * recorded range is empty at the start of the document.
+	 */
 	export function create(
-		doc: TextDocument,
+		doc: TextDocument | string,
 		range: RangeLike,
 		fullRange?: RangeLike,
 		contributor?: string,
 		additional?: SymbolLocationMetadata,
 	): SymbolLocation {
-		return {
-			...Location.create(doc, range),
-			...(fullRange
-				? { fullRange: Range.get(fullRange), fullPosRange: PositionRange.from(fullRange, doc) }
-				: {}),
-			...(contributor ? { contributor } : {}),
-			...(additional ? additional : {}),
+		const uri = typeof doc === 'string' ? doc : doc.uri
+		const hasRanges = uri.startsWith('file:') || uri.startsWith('archive:')
+		const location: SymbolLocation = hasRanges ? locate(doc, range) : { uri }
+		if (hasRanges && fullRange !== undefined) {
+			const full = locate(doc, fullRange)
+			location.fullRange = full.range
+			location.fullPosRange = full.posRange
 		}
+		if (contributor) {
+			location.contributor = contributor
+		}
+		return Object.assign(location, additional)
+	}
+
+	function locate(doc: TextDocument | string, range: RangeLike): Location {
+		return typeof doc === 'string'
+			? Location.get({ uri: doc })
+			: Location.create(doc, Range.get(range))
 	}
 }
 
-export interface SymbolMap {
-	[identifier: string]: Symbol
+export interface SymbolMap<S extends Symbol = Symbol> {
+	[identifier: string]: S
 }
 
-export interface SymbolTable extends Partial<Record<AllCategory, SymbolMap>> {
-	[category: string]: SymbolMap | undefined
+export interface SymbolTable<S extends Symbol = Symbol>
+	extends Partial<Record<AllCategory, SymbolMap<S>>>
+{
+	[category: string]: SymbolMap<S> | undefined
 }
+
+export type GlobalSymbolTable = SymbolTable<GlobalSymbol>
 
 export interface UnlinkedSymbol extends
 	Omit<
-		Symbol,
+		GlobalSymbol,
 		'category' | 'identifier' | 'members' | 'parentMap' | 'parentSymbol' | 'path' | 'scopes'
 	>
 {
@@ -717,7 +740,10 @@ export namespace SymbolTable {
 	}
 
 	/** Get the symbols from the provided Symbol table that should be exported as dependencies */
-	export function getDependencyExports(table: SymbolTable, checksum: string): SymbolTable {
+	export function getDependencyExports(
+		table: GlobalSymbolTable,
+		checksum: string,
+	): GlobalSymbolTable {
 		const copyMetadata = rfdc()
 		const projectMap = (map: SymbolMap): UnlinkedSymbolMap => {
 			const result: UnlinkedSymbolMap = Object.create(null)
@@ -813,7 +839,7 @@ export namespace SymbolTable {
 	 *
 	 * @returns A copied table with parent links and shared usage references restored.
 	 */
-	export function link(table: UnlinkedSymbolTable): SymbolTable {
+	export function link(table: UnlinkedSymbolTable): GlobalSymbolTable {
 		const clone = rfdc()
 		const copyMap = (map: UnlinkedSymbolMap): UnlinkedSymbolMap =>
 			Object.fromEntries(
@@ -830,6 +856,9 @@ export namespace SymbolTable {
 	const cloneMetadata = rfdc({ circles: true })
 
 	function unlinkSymbol(symbol: Symbol): UnlinkedSymbol {
+		if (symbol.isLocal) {
+			throw new Error('Cannot persist an AST-local symbol in a global table.')
+		}
 		const {
 			category: _category,
 			identifier: _identifier,
@@ -861,7 +890,7 @@ export namespace SymbolTable {
 	}
 
 	/** Copy one subtree for a document view without following its parent links. */
-	export function copyForView(source: Symbol): SymbolMap {
+	export function copyForView(source: Symbol): SymbolMap<GlobalSymbol> {
 		const map = { [source.identifier]: unlinkSymbol(source) }
 		return linkOwned({ [source.category]: map })[source.category]!
 	}
@@ -872,8 +901,8 @@ export namespace SymbolTable {
 		)
 	}
 
-	function linkOwned(table: UnlinkedSymbolTable): SymbolTable {
-		const ans = table as SymbolTable
+	function linkOwned(table: UnlinkedSymbolTable): GlobalSymbolTable {
+		const ans = table as GlobalSymbolTable
 		const linkSymbol = (
 			symbol: Symbol,
 			parentMap: SymbolMap,
@@ -927,7 +956,7 @@ export namespace SymbolTable {
 	 * All Public/Internal isotopes share the same usage objects, so this also makes
 	 * sure that the usage object are only present on the first isotope.
 	 */
-	export function unlink(table: SymbolTable): UnlinkedSymbolTable {
+	export function unlink(table: GlobalSymbolTable): UnlinkedSymbolTable {
 		const entries: [string, UnlinkedSymbolMap][] = []
 		for (const [category, map] of Object.entries(table)) {
 			if (map) {
@@ -941,14 +970,14 @@ export namespace SymbolTable {
 	 * @returns A serialized string representation of this symbol table. It can be turned back into
 	 * a symbol table through the {@link deserialize} method.
 	 */
-	export function serialize(table: SymbolTable): string {
+	export function serialize(table: GlobalSymbolTable): string {
 		return JSON.stringify(unlink(table), bigintJsonLosslessReplacer)
 	}
 
 	/**
 	 * @returns The symbol table represented by the string returned by the {@link serialize} method.
 	 */
-	export function deserialize(json: string): SymbolTable {
+	export function deserialize(json: string): GlobalSymbolTable {
 		return link(JSON.parse(json, bigintJsonLosslessReviver))
 	}
 }

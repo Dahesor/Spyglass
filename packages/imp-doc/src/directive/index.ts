@@ -109,7 +109,7 @@ class LocalDirective extends AccessModifierDirective {
 		_directive: core.DeepReadonly<DocDirectiveNode>,
 		_node: DocNode,
 	): DocAccess {
-		return { visibility: core.SymbolIsotopeScope.Local }
+		return { visibility: 'local' }
 	}
 }
 

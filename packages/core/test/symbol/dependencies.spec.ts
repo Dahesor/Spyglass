@@ -1,4 +1,5 @@
 import {
+	LocalSymbol,
 	SymbolImport,
 	SymbolIsotopeProvider as Provider,
 	SymbolIsotopeScope as Scope,
@@ -120,15 +121,21 @@ describe('dependency symbol exports', () => {
 		SymbolImport.removeDependencySymbols(symbols, 'second')
 		t.assert.equal(symbols.storage.global.function!['shared'], undefined)
 	})
-	it('exports Global and Protected scopes, excluding Project, Private, Local and Imported', t => {
+	it('exports Public and Protected scopes, excluding Internal, Private, Local and Imported', t => {
 		const source = new SymbolService(new SymbolStorage({}))
+		source.queryInTable(
+			{ kind: 'local', table: LocalSymbol.createTable() },
+			'file:///dependency/doc',
+			'function',
+			'local',
+		)
+			.enter({ usage: { type: 'declaration' } })
 		for (
 			const [name, scope] of [
 				['public', Scope.Public],
 				['internal', Scope.Internal],
 				['private', Scope.Private],
 				['namespace', Scope.Protected],
-				['local', Scope.Local],
 			] as const
 		) {
 			source.query('file:///dependency/doc', 'function', name).enterIsotope(name, {

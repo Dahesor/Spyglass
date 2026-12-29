@@ -20,8 +20,8 @@ import type {
 	Location,
 	MetaRegistry,
 	RangeLike,
-	Symbol,
 	SymbolQuery,
+	SymbolView,
 } from '@spyglassmc/core'
 import { localeQuote, localize } from '@spyglassmc/locales'
 import { identifierToSeg } from '../common.js'
@@ -632,7 +632,7 @@ export function registerMcdocBinders(meta: MetaRegistry) {
 
 function reportDuplicatedDeclaration(
 	ctx: McdocBinderContext,
-	symbol: Symbol,
+	symbol: SymbolView,
 	range: RangeLike,
 	options: {
 		localeString:

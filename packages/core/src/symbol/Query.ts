@@ -1,8 +1,8 @@
-import { TextDocument } from 'vscode-languageserver-textdocument'
+import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type { AstNode } from '../node/index.js'
-import { Range, type RangeLike } from '../source/index.js'
+import type { RangeLike } from '../source/index.js'
 import { LocalSymbol } from './local.js'
-import type { SymbolService } from './Service.js'
+import type { SymbolService, SymbolTableTarget, SymbolWriteTarget } from './Service.js'
 import type {
 	IsotopeScope,
 	Symbol,
@@ -13,8 +13,89 @@ import type {
 	SymbolUsageType,
 	SymbolView,
 } from './Symbol.js'
-import { type LookupResult, SymbolUtil } from './util.js'
+import { SymbolUtil } from './util.js'
 import { Isotope, type SymbolIsotopeAddition } from './util/isotope.js'
+
+export type SymbolQueryScope = SymbolTableTarget | { kind: 'lexical'; node: AstNode }
+
+export namespace SymbolResolver {
+	/** Determines the target symbol table to operate on */
+	export function target(
+		service: SymbolService,
+		scope: SymbolQueryScope,
+		category: string,
+		path: readonly string[],
+	): SymbolTableTarget {
+		if (scope.kind !== 'lexical') {
+			return scope
+		}
+		if (path.length) {
+			for (const table of LocalSymbol.getLocalsToRoot(scope.node)) {
+				if (SymbolUtil.own(SymbolUtil.own(table, category), path[0])) {
+					return { kind: 'local', table }
+				}
+			}
+		}
+		return { kind: 'global', table: service.storage.global }
+	}
+
+	/** Find a name without projecting it for a particular reader. */
+	export function lookup(
+		service: SymbolService,
+		scope: SymbolQueryScope,
+		category: string,
+		path: readonly string[],
+	): Symbol | undefined {
+		const { table } = target(service, scope, category, path)
+		return SymbolUtil.lookupInTable(table, category, path).symbol
+	}
+
+	export function visibleMembers(
+		service: SymbolService,
+		scope: SymbolQueryScope,
+		uri: string,
+		category: string,
+		path: readonly string[],
+	): SymbolMap {
+		if (path.length) {
+			const parent = lookup(service, scope, category, path)
+			return parent && service.isVisible(parent, uri)
+				? service.filterVisibleSymbolsInMap(uri, parent.members)
+				: {}
+		}
+		const { table } = target(service, scope, category, path)
+		const result = service.filterVisibleSymbolsInMap(
+			uri,
+			SymbolUtil.own<SymbolMap | undefined>(table, category),
+		)
+		if (scope.kind === 'lexical') {
+			for (const local of [...LocalSymbol.getLocalsToRoot(scope.node)].reverse()) {
+				for (const [key, symbol] of Object.entries(SymbolUtil.own(local, category) ?? {})) {
+					SymbolUtil.put(result, key, symbol)
+				}
+			}
+		}
+		return result
+	}
+
+	export function writeTarget(
+		destination: SymbolTableTarget,
+		category: string,
+		path: readonly string[],
+	): SymbolWriteTarget {
+		const { table, kind } = destination
+		const { parentMap, parentSymbol } = SymbolUtil.lookupInTable(table, category, path)
+		const map = parentMap ?? (path.length === 1
+			? SymbolUtil.ensureCategory(table, category)
+			: parentSymbol
+			? parentSymbol.members ??= {}
+			: undefined)
+		if (!map || !path.length) {
+			throw new Error(`Could not find the map for “${category}.${path.join('/')}”`)
+		}
+		return { kind, map, parentSymbol, category, path, identifier: path[path.length - 1] }
+	}
+}
 
 export interface SymbolAddition {
 	data?: SymbolMetadata & {
@@ -44,39 +125,20 @@ interface SymbolAdditionUsageWithRange extends SymbolAdditionUsageBase {
 	 * The range of this symbol usage. It should contain exactly the symbol identifier itself, with no
 	 * whitespaces whatsoever included.
 	 *
-	 * This property is ignored when the specified document's URI is not of `file:` schema. It is also ignored and
-	 * set to `[0, 0)` if only a file URI, instead of a {@link TextDocument}, is provided.
-	 *
-	 * Please use `node` instead of this property whenever it makes sense. Learn more at the documentation
-	 * for that property.
-	 *
-	 * If neither `node` nor `range` is provided, the range falls back to `[0, 0)`.
+	 * Prefer `node` when available. The range defaults to `[0, 0)`.
+	 * @see {@link SymbolLocation.create} for how the document affects stored ranges.
 	 */
 	range?: RangeLike
 	node?: undefined
 }
-namespace SymbolAdditionUsageWithRange {
-	/* istanbul ignore next */
-	export function is(
-		usage: SymbolAdditionUsage | undefined,
-	): usage is SymbolAdditionUsageWithRange {
-		return !!usage?.range
-	}
-}
+
 export interface SymbolAdditionUsageWithNode extends SymbolAdditionUsageBase {
 	/**
 	 * The node associated with this symbol usage. It should contain exactly the symbol identifier itself, with no
 	 * wrapper nodes whatsoever included.
 	 *
-	 * This property is ignored when the specified document's URI is not of `file:` schema. It is also ignored and
-	 * treated as `range: [0, 0)` if only a file URI, instead of a {@link TextDocument}, is provided.
-	 *
-	 * Either this property or `range` could be used to represent the range of this usage.
-	 *
-	 * However, using `node` also have the benefit of auto setting `node.symbol` to the queried symbol.
-	 * It is recommended to use `node` whenever applicable.
-	 *
-	 * If neither `node` nor `range` is provided, the range falls back to `[0, 0)`.
+	 * Supplying a node binds `node.symbol` even when its range cannot be recorded.
+	 * @see {@link SymbolLocation.create} for how the document affects stored ranges.
 	 */
 	node?: AstNode
 	range?: undefined
@@ -90,7 +152,7 @@ export namespace SymbolAdditionUsageWithNode {
 	}
 }
 
-type HandleCallback<S extends SymbolView | undefined = SymbolView | undefined> = (
+type QueryCallback<S extends SymbolView | undefined = SymbolView | undefined> = (
 	this: SymbolQuery,
 	symbol: S,
 	query: SymbolQuery,
@@ -101,115 +163,60 @@ type QueryMemberCallback = (this: void, query: SymbolQuery) => unknown
 /**
  * A handle for interacting with a specific symbol within a given context.
  *
- * Holdes a reference to the {@link SymbolService} that created it.
+ * Holds a reference to the {@link SymbolService} that created it.
  */
 export class SymbolQuery {
+	path: readonly string[]
 	#category: string
 	get category(): string {
 		return this.#category
 	}
-	path: readonly string[]
-	readonly #doc: TextDocument
-	#lookup: (category: string, path: readonly string[]) => LookupResult
-	#getRootMap: () => SymbolMap
-	/**
-	 * If only a string URI (instead of a {@link TextDocument}) is provided when constructing this class.
-	 *
-	 * If this is `true`, {@link SymbolAdditionUsageWithRange.range} is ignored and treated as `[0, 0)` when entering symbols through this class.
-	 */
-	readonly #createdWithUri?: boolean
-	readonly #currentContributor: string | undefined
+	#scope: SymbolQueryScope
 	#hasTriggeredIf = false
-	/**
-	 * The map where the target symbol is stored. `undefined` if the map hasn't been created yet.
-	 */
-	#map: SymbolMap | undefined
-	#parentSymbol:
-		| Symbol
-		| undefined
-	/**
-	 * The target symbol to handle. `undefined` if the symbol hasn't been created yet.
-	 */
-	#symbol:
-		| Symbol
-		| undefined
-	/**
-	 * Reference to the {@link SymbolService} where this query was created.
-	 */
-	readonly service: SymbolService
+	readonly #doc: TextDocument | string
+	readonly #currentContributor: string | undefined
 
 	constructor(
-		{ category, contributor, doc, map, parentSymbol, path, symbol, service, lookup, getRootMap }:
-			{
-				category: string
-				contributor: string | undefined
-				doc: TextDocument | string
-				map: SymbolMap | undefined
-				parentSymbol: Symbol | undefined
-				path: readonly string[]
-				symbol: Symbol | undefined
-				service: SymbolService
-				lookup: (category: string, path: readonly string[]) => LookupResult
-				getRootMap: () => SymbolMap
-			},
+		readonly service: SymbolService,
+		scope: SymbolQueryScope,
+		doc: TextDocument | string,
+		category: string,
+		path: readonly string[],
+		contributor: string | undefined,
 	) {
+		this.#scope = scope
 		this.#category = category
 		this.path = path
-
-		if (typeof doc === 'string') {
-			doc = TextDocument.create(doc, '', 0, '')
-			this.#createdWithUri = true
-		}
 		this.#doc = doc
 		this.#currentContributor = contributor
-		this.#map = map
-		this.#parentSymbol = parentSymbol
-		this.#symbol = symbol
-		this.service = service
-		this.#lookup = lookup
-		this.#getRootMap = getRootMap
 	}
 
-	/**
-	 * @returns The target symbol.
-	 */
+	get #uri(): string {
+		return SymbolUtil.toUri(this.#doc)
+	}
+
+	// Looks up the symbol visible to the current document on every access.
 	get symbol(): Symbol | undefined {
-		return this.#symbol
+		const raw = SymbolResolver.lookup(this.service, this.#scope, this.category, this.path)
+		return raw && this.service.isVisible(raw, this.#uri) ? raw : undefined
 	}
 	heyGimmeDaSymbol() {
-		return this.#symbol
+		return this.symbol
 	}
 
-	/**
-	 * @returns the target symbol's view in the context of this query's document.
-	 * Returns `undefined` if no symbol is selected or no view is available.
-	 */
 	get symbolView(): SymbolView | undefined {
-		return this.service.viewFromContext(this.#symbol, this.#doc.uri)
+		const raw = SymbolResolver.lookup(this.service, this.#scope, this.category, this.path)
+		return this.service.viewFromContext(raw, this.#uri)
 	}
 
-	/**
-	 * The selected symbol's members visible from this query's document.
-	 * For an empty path, returns the visible symbols in the category's root map.
-	 */
 	get visibleMembers(): SymbolMap {
-		return this.service.filterVisibleSymbolsInMap(
-			this.#doc.uri,
-			this.path.length === 0 ? this.#map : this.#symbol?.members,
+		return SymbolResolver.visibleMembers(
+			this.service,
+			this.#scope,
+			this.#uri,
+			this.category,
+			this.path,
 		)
-	}
-
-	get isLocalSymbol(): boolean {
-		if (LocalSymbol.is(this.#symbol)) {
-			return true
-		}
-		if (LocalSymbol.isMap(this.#map)) {
-			return true
-		}
-		if (LocalSymbol.is(this.#parentSymbol)) {
-			return true
-		}
-		return false
 	}
 
 	/**
@@ -228,16 +235,17 @@ export class SymbolQuery {
 
 	if(
 		predicate: (this: void, symbol: SymbolView | undefined) => symbol is undefined,
-		fn: HandleCallback<undefined>,
+		fn: QueryCallback<undefined>,
 	): this
 	if(
 		predicate: (this: void, symbol: SymbolView | undefined) => symbol is SymbolView,
-		fn: HandleCallback<SymbolView>,
+		fn: QueryCallback<SymbolView>,
 	): this
-	if(predicate: HandleCallback, fn: HandleCallback): this
-	if(predicate: HandleCallback, fn: HandleCallback<any>): this {
-		if (predicate.call(this, this.symbolView, this)) {
-			fn.call(this, this.symbolView, this)
+	if(predicate: QueryCallback, fn: QueryCallback): this
+	if(predicate: QueryCallback, fn: QueryCallback<any>): this {
+		const view = this.symbolView
+		if (predicate.call(this, view, this)) {
+			fn.call(this, view, this)
 			this.#hasTriggeredIf = true
 		}
 		return this
@@ -246,56 +254,56 @@ export class SymbolQuery {
 	/**
 	 * Calls `fn` if the queried symbol does not exist.
 	 */
-	ifUnknown(fn: HandleCallback<undefined>): this {
-		return this.if((s) => s === undefined, fn as HandleCallback)
+	ifUnknown(fn: QueryCallback<undefined>): this {
+		return this.if((s) => s === undefined, fn as QueryCallback)
 	}
 
 	/**
 	 * Calls `fn` if the queried symbol exists (i.e. has any of declarations/definitions/implementations/references/typeDefinitions).
 	 */
-	ifKnown(fn: HandleCallback<SymbolView>): this {
-		return this.if((s) => s !== undefined, fn as HandleCallback)
+	ifKnown(fn: QueryCallback<SymbolView>): this {
+		return this.if((s) => s !== undefined, fn as QueryCallback)
 	}
 
 	/**
 	 * Calls `fn` if the queried symbol has declarations, definitions, or implementations.
 	 */
-	ifDeclared(fn: HandleCallback<SymbolView>): this {
+	ifDeclared(fn: QueryCallback<SymbolView>): this {
 		return this.if((s): s is SymbolView => SymbolUtil.isDeclared(s), fn)
 	}
 
 	/**
 	 * Calls `fn` if the queried symbol has definitions, or both declarations and implementations.
 	 */
-	ifDefined(fn: HandleCallback<SymbolView>): this {
+	ifDefined(fn: QueryCallback<SymbolView>): this {
 		return this.if(SymbolUtil.isDefined, fn)
 	}
 
 	/**
 	 * Calls `fn` if the queried symbol has implementations or definitions.
 	 */
-	ifImplemented(fn: HandleCallback<SymbolView>): this {
+	ifImplemented(fn: QueryCallback<SymbolView>): this {
 		return this.if(SymbolUtil.isImplemented, fn)
 	}
 
 	/**
 	 * Calls `fn` if the queried symbol has references.
 	 */
-	ifReferenced(fn: HandleCallback<SymbolView>): this {
+	ifReferenced(fn: QueryCallback<SymbolView>): this {
 		return this.if(SymbolUtil.isReferenced, fn)
 	}
 
 	/**
 	 * Calls `fn` if the queried symbol has type definitions.
 	 */
-	ifTypeDefined(fn: HandleCallback<SymbolView>): this {
+	ifTypeDefined(fn: QueryCallback<SymbolView>): this {
 		return this.if(SymbolUtil.isTypeDefined, fn)
 	}
 
 	/**
 	 * Calls `fn` if none of the former `if` conditions are met.
 	 */
-	else(fn: HandleCallback): this {
+	else(fn: QueryCallback): this {
 		if (!this.#hasTriggeredIf) {
 			fn.call(this, this.symbolView, this)
 		}
@@ -325,20 +333,15 @@ export class SymbolQuery {
 	 */
 	@delayModeSupport
 	enter(addition: SymbolAddition): this {
-		this.refreshWriteTarget()
-		// Treat the range as zero-width when the query was created with only a URI.
-		if (this.#createdWithUri && SymbolAdditionUsageWithRange.is(addition.usage)) {
-			addition = { ...addition, usage: { ...addition.usage, range: Range.create(0, 0) } }
+		const target = SymbolResolver.target(this.service, this.#scope, this.category, this.path)
+		if (
+			target.kind === 'local' && addition.data && (addition.data.scope !== undefined
+				|| addition.data.source !== undefined || addition.data.overrideLevel !== undefined)
+		) {
+			throw new Error('Local symbols do not support isotope metadata.')
 		}
-		this.#map = this.getMap()
-		this.#symbol = this.service.enterMap(
-			{
-				parentSymbol: this.#parentSymbol,
-				map: this.#map,
-				category: this.category,
-				path: this.path,
-				identifier: this.path[this.path.length - 1],
-			},
+		this.service.enterMap(
+			SymbolResolver.writeTarget(target, this.category, this.path),
 			addition,
 			this.#doc,
 			this.#currentContributor,
@@ -358,39 +361,21 @@ export class SymbolQuery {
 	 */
 	@delayModeSupport
 	enterIsotope(identifier: string, addition: SymbolIsotopeAddition): this {
-		this.refreshWriteTarget()
-		if (this.isLocalSymbol) {
+		const target = SymbolResolver.target(this.service, this.#scope, this.category, this.path)
+		if (target.kind === 'local') {
 			throw new Error('Local symbols do not support isotopes.')
 		}
-		if (!this.#symbol) {
-			if (addition.data?.scope === undefined) {
-				throw new Error('Creating an isotope requires a scope.')
+		const write = SymbolResolver.writeTarget(target, this.category, this.path)
+		let symbol = SymbolUtil.own(write.map, write.identifier)
+		if (!symbol) {
+			if (addition.data?.scope === undefined || addition.data.source === undefined) {
+				throw new Error('Creating an isotope requires a scope and source.')
 			}
-			this.#map ??= this.path.length > 1
-				? this.#parentSymbol ? this.#parentSymbol.members ??= {} : undefined
-				: this.#getRootMap()
-			if (!this.#map) {
-				throw new Error('Cannot create isotope without parent symbol.')
-			}
-			this.#symbol = this.service.createSymbol(
-				{
-					parentSymbol: this.#parentSymbol,
-					map: this.#map,
-					category: this.category,
-					path: this.path,
-					identifier: this.path[this.path.length - 1],
-				},
-				{},
-				this.#doc,
-				this.#currentContributor,
-			)
-		}
-		if (this.#createdWithUri && SymbolAdditionUsageWithRange.is(addition.usage)) {
-			addition = { ...addition, usage: { ...addition.usage, range: Range.create(0, 0) } }
+			symbol = this.service.createSymbol(write, {}, this.#doc, this.#currentContributor)
 		}
 		Isotope.writeIsotope(
 			this.service,
-			this.#symbol!,
+			symbol,
 			identifier,
 			addition,
 			this.#doc,
@@ -413,7 +398,7 @@ export class SymbolQuery {
 	 * Therefore, if the symbol is successfully amended, `elseX` methods afterwards will **not** be executed.
 	 */
 	amend(symbol: SymbolAddition): this {
-		return this.ifKnown(() => this.enter(symbol as any))
+		return this.ifKnown(() => this.enter(symbol))
 	}
 
 	/**
@@ -423,19 +408,13 @@ export class SymbolQuery {
 	 * after the error is thrown.
 	 */
 	resolveAlias(): this {
-		if (this.#symbol) {
-			const result = this.service.resolveAlias(this.#symbol)
+		const symbol = this.symbol
+		if (symbol?.relations?.aliasOf) {
+			const result = this.service.resolveAlias(symbol)
 			if (!result) {
-				throw new Error('The current symbol points to an non-existent symbol.')
+				throw new Error('Cannot resolve alias.')
 			}
-			if (result !== this.#symbol) {
-				this.#lookup = (category, path) => this.service.lookup(category, path)
-				this.#getRootMap = () =>
-					SymbolUtil.ensureCategory(this.service.storage.global, this.category)
-			}
-			this.#symbol = result
-			this.#map = result.parentMap
-			this.#parentSymbol = result.parentSymbol
+			this.#scope = { kind: 'global', table: this.service.storage.global }
 			this.path = result.path
 			this.#category = result.category
 		}
@@ -443,19 +422,23 @@ export class SymbolQuery {
 	}
 
 	/**
-	 * @param identifier The identifier of the member symbol.
-	 * @param fn A callback function where `this` is the member symbol's query result.
+	 * Creates a query for a member of the current symbol and passes it to the callback.
+	 * The member query inherits the current document context unless another document is provided.
+	 * The member does not need to exist.
 	 *
-	 * @throws If the current queried symbol doesn't exist.
+	 * @param identifier The member's identifier.
+	 * @param fn The callback that receives the member query.
+	 * @returns The current query.
+	 * @throws If the current path is non-empty and the parent symbol does not exist or is not visible.
 	 */
 	member(identifier: string, fn: QueryMemberCallback): this
 	member(doc: TextDocument | string, identifier: string, fn: QueryMemberCallback): this
 	member(): this {
-		// query overloads.
-		let doc: TextDocument | string, identifier: string, fn: QueryMemberCallback
+		let doc: TextDocument | string
+		let identifier: string
+		let fn: QueryMemberCallback
 		if (arguments.length === 2) {
-			// Ensure the member query result will not unknowingly have a dummy TextDocument passed down from this class.
-			doc = this.#createdWithUri ? this.#doc.uri : this.#doc
+			doc = this.#doc
 			identifier = arguments[0]
 			fn = arguments[1]
 		} else {
@@ -463,34 +446,24 @@ export class SymbolQuery {
 			identifier = arguments[1]
 			fn = arguments[2]
 		}
-
-		if (this.#symbol === undefined) {
+		if (this.path.length && this.symbol === undefined) {
 			throw new Error(
 				`Tried to query member symbol “${identifier}” from an undefined symbol (path “${
 					this.path.join('.')
 				}”)`,
 			)
 		}
-
-		const memberDoc = typeof doc === 'string' && doc === this.#doc.uri && !this.#createdWithUri
-			? this.#doc
-			: doc
-		const memberMap = this.#symbol.members
-		const memberSymbol = SymbolUtil.own(memberMap, identifier)
-		const memberQueryResult = new SymbolQuery({
-			category: this.category,
-			doc: memberDoc,
-			contributor: this.#currentContributor,
-			map: memberMap,
-			parentSymbol: this.#symbol,
-			path: [...this.path, identifier],
-			symbol: memberSymbol,
-			service: this.service,
-			lookup: this.#lookup,
-			getRootMap: this.#getRootMap,
-		})
-		fn(memberQueryResult)
-
+		const memberDoc = doc === this.#uri ? this.#doc : doc
+		fn(
+			new SymbolQuery(
+				this.service,
+				this.#scope,
+				memberDoc,
+				this.category,
+				[...this.path, identifier],
+				this.#currentContributor,
+			),
+		)
 		return this
 	}
 
@@ -508,39 +481,13 @@ export class SymbolQuery {
 	/** Do something with each visible member of the current symbol. */
 	forEachVisibleMember(fn: (this: void, identifier: string, query: SymbolQuery) => unknown): this {
 		return this.onEach(
-			Object.keys(this.#symbol?.members ?? {}),
-			(identifier) =>
-				this.member(identifier, (query) => {
-					if (query.symbol && this.service.isVisible(query.symbol, this.#doc.uri)) {
-						fn(identifier, query)
-					}
-				}),
+			Object.keys(this.visibleMembers),
+			identifier => this.member(identifier, query => fn(identifier, query)),
 		)
 	}
 
 	get representation() {
 		return `${this.category}.${this.path.join('/')}`
-	}
-
-	private refreshWriteTarget(): void {
-		const current = this.#lookup(this.category, this.path)
-		this.#symbol = current.symbol
-		this.#parentSymbol = current.parentSymbol
-		this.#map = current.parentMap
-	}
-
-	private getMap(): SymbolMap {
-		if (this.#map) {
-			return this.#map
-		}
-		if (this.path.length > 1) {
-			if (this.#parentSymbol) {
-				return this.#parentSymbol.members ??= {}
-			}
-		} else {
-			return this.#getRootMap()
-		}
-		throw new Error('Could not find the map for “' + this.representation + '”')
 	}
 }
 
