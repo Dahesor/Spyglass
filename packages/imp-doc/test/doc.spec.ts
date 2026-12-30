@@ -547,9 +547,9 @@ describe('doc access and command usages', () => {
 		class CustomPrivate extends DefaultDocDirective {
 			override readonly identifier = 'private'
 			override readonly isAccessModifier = true
-			override modifyAccess() {
+			override modifyAccess(): DocAccess {
 				return {
-					visibility: core.SymbolIsotopeScope.Private,
+					visibility: core.SymbolVisibility.Private,
 					overrideLevel: 7,
 					visibleWithin: [{ glob: '**/allowed/**' }, { glob: '**/second/**' }],
 				}
@@ -566,9 +566,9 @@ describe('doc access and command usages', () => {
 		class NamespaceAccess extends DefaultDocDirective {
 			override readonly identifier = 'private'
 			override readonly isAccessModifier = true
-			override modifyAccess() {
+			override modifyAccess(): DocAccess {
 				return {
-					visibility: core.SymbolIsotopeScope.Protected,
+					visibility: core.SymbolVisibility.Protected,
 					visibleWithin: [{ namespace: 'demo' }],
 				}
 			}
@@ -578,27 +578,30 @@ describe('doc access and command usages', () => {
 		t.assert.notEqual(env.view(root + 'use.mcfunction'), undefined)
 		t.assert.equal(env.view('file:///pack/data/other/function/use.mcfunction'), undefined)
 	})
+	it('keeps a protected declaration inaccessible without a resource namespace', t => {
+		const env = setup()
+		const uri = 'file:///outside.mcfunction'
+		t.assert.deepEqual(env.declaration(uri, '@protected').errors, [])
+		t.assert.equal(env.view(uri), undefined)
+		t.assert.equal(env.view(root + 'consumer.mcfunction'), undefined)
+	})
 	it('exports protected declarations while restricting consumers to the declaring namespace', t => {
 		const env = setup()
 		t.assert.deepEqual(env.declaration(root + 'doc.mcfunction', '@protected').errors, [])
-		const exported = core.SymbolTable.getDependencyExports(
-			env.project.symbolStorage.global,
-			'dependency',
-		)
+		const exported = env.project.symbolStorage.getDependencyExports('dependency')
 		const symbol = exported.objective!['coins']
+		const service = new core.SymbolService(new core.SymbolStorage(exported, mockResourceLocation))
 		t.assert.notEqual(
-			core.Isotope.selectIsotope(
+			service.resolve(
 				symbol,
 				'file:///consumer/data/demo/function/use.mcfunction',
-				mockResourceLocation,
 			),
 			undefined,
 		)
 		t.assert.equal(
-			core.Isotope.selectIsotope(
+			service.resolve(
 				symbol,
 				'file:///consumer/data/other/function/use.mcfunction',
-				mockResourceLocation,
 			),
 			undefined,
 		)

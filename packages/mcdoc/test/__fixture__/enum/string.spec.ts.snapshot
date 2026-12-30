@@ -3,232 +3,240 @@ exports[`mcdoc __fixture__ > enum/string 1`] = `
   "global": {
     "mcdoc": {
       "::test": {
-        "subcategory": "module",
-        "scopes": {
-          "public": [
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"uri_binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "uri_binder"
+            },
+            "data": {
+              "nextAnonymousIndex": 0
+            }
+          }
+        ],
+        "usages": {
+          "definition": [
             {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 0,
+                "end": 0
               },
-              "data": {
-                "nextAnonymousIndex": 0
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 0
+                }
               },
-              "usages": {
-                "definition": [
+              "contributor": "uri_binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"uri_binder\\"]"
+            }
+          ]
+        },
+        "subcategory": "module"
+      },
+      "::test::Trigger": {
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "binder"
+            },
+            "data": {
+              "typeDef": {
+                "kind": "enum",
+                "enumKind": "string",
+                "values": [
                   {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 0,
-                      "end": 0
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 0
+                    "attributes": [
+                      {
+                        "name": "since",
+                        "value": {
+                          "kind": "literal",
+                          "value": {
+                            "kind": "double",
+                            "value": 1.19
+                          }
+                        }
                       }
-                    },
-                    "contributor": "uri_binder",
-                    "isotopeIdentifier": "regular"
+                    ],
+                    "identifier": "AllayDropItemOnBlock",
+                    "value": "allay_drop_item_on_block"
+                  },
+                  {
+                    "identifier": "BeeNestDestroyed",
+                    "value": "bee_nest_destroyed"
                   }
                 ]
               }
             }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 13,
+                "end": 20
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 13
+                },
+                "end": {
+                  "line": 0,
+                  "character": 20
+                }
+              },
+              "fullRange": {
+                "start": 0,
+                "end": 132
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 3,
+                  "character": 1
+                }
+              },
+              "contributor": "binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]"
+            }
           ]
-        }
-      },
-      "::test::Trigger": {
+        },
         "subcategory": "enum",
         "members": {
           "AllayDropItemOnBlock": {
-            "scopes": {
-              "public": [
-                {
-                  "identifier": "regular",
-                  "source": 3,
-                  "scope": 3,
-                  "origin": {
-                    "uri": "file:///test.mcdoc",
-                    "contributor": "binder"
-                  },
-                  "usages": {
-                    "definition": [
-                      {
-                        "uri": "file:///test.mcdoc",
-                        "range": {
-                          "start": 38,
-                          "end": 58
-                        },
-                        "posRange": {
-                          "start": {
-                            "line": 1,
-                            "character": 15
-                          },
-                          "end": {
-                            "line": 1,
-                            "character": 35
-                          }
-                        },
-                        "fullRange": {
-                          "start": 24,
-                          "end": 87
-                        },
-                        "fullPosRange": {
-                          "start": {
-                            "line": 1,
-                            "character": 1
-                          },
-                          "end": {
-                            "line": 1,
-                            "character": 64
-                          }
-                        },
-                        "contributor": "binder",
-                        "isotopeIdentifier": "regular"
-                      }
-                    ]
+            "contributions": [
+              {
+                "identifier": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]",
+                "source": 1,
+                "access": [
+                  {
+                    "visibility": 3
                   }
+                ],
+                "origin": {
+                  "uri": "file:///test.mcdoc",
+                  "contributor": "binder"
+                }
+              }
+            ],
+            "usages": {
+              "definition": [
+                {
+                  "uri": "file:///test.mcdoc",
+                  "range": {
+                    "start": 38,
+                    "end": 58
+                  },
+                  "posRange": {
+                    "start": {
+                      "line": 1,
+                      "character": 15
+                    },
+                    "end": {
+                      "line": 1,
+                      "character": 35
+                    }
+                  },
+                  "fullRange": {
+                    "start": 24,
+                    "end": 87
+                  },
+                  "fullPosRange": {
+                    "start": {
+                      "line": 1,
+                      "character": 1
+                    },
+                    "end": {
+                      "line": 1,
+                      "character": 64
+                    }
+                  },
+                  "contributor": "binder",
+                  "contributionId": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]"
                 }
               ]
             }
           },
           "BeeNestDestroyed": {
-            "scopes": {
-              "public": [
-                {
-                  "identifier": "regular",
-                  "source": 3,
-                  "scope": 3,
-                  "origin": {
-                    "uri": "file:///test.mcdoc",
-                    "contributor": "binder"
-                  },
-                  "usages": {
-                    "definition": [
-                      {
-                        "uri": "file:///test.mcdoc",
-                        "range": {
-                          "start": 90,
-                          "end": 106
-                        },
-                        "posRange": {
-                          "start": {
-                            "line": 2,
-                            "character": 1
-                          },
-                          "end": {
-                            "line": 2,
-                            "character": 17
-                          }
-                        },
-                        "fullRange": {
-                          "start": 90,
-                          "end": 129
-                        },
-                        "fullPosRange": {
-                          "start": {
-                            "line": 2,
-                            "character": 1
-                          },
-                          "end": {
-                            "line": 2,
-                            "character": 40
-                          }
-                        },
-                        "contributor": "binder",
-                        "isotopeIdentifier": "regular"
-                      }
-                    ]
+            "contributions": [
+              {
+                "identifier": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]",
+                "source": 1,
+                "access": [
+                  {
+                    "visibility": 3
                   }
+                ],
+                "origin": {
+                  "uri": "file:///test.mcdoc",
+                  "contributor": "binder"
+                }
+              }
+            ],
+            "usages": {
+              "definition": [
+                {
+                  "uri": "file:///test.mcdoc",
+                  "range": {
+                    "start": 90,
+                    "end": 106
+                  },
+                  "posRange": {
+                    "start": {
+                      "line": 2,
+                      "character": 1
+                    },
+                    "end": {
+                      "line": 2,
+                      "character": 17
+                    }
+                  },
+                  "fullRange": {
+                    "start": 90,
+                    "end": 129
+                  },
+                  "fullPosRange": {
+                    "start": {
+                      "line": 2,
+                      "character": 1
+                    },
+                    "end": {
+                      "line": 2,
+                      "character": 40
+                    }
+                  },
+                  "contributor": "binder",
+                  "contributionId": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]"
                 }
               ]
             }
           }
-        },
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "typeDef": {
-                  "kind": "enum",
-                  "enumKind": "string",
-                  "values": [
-                    {
-                      "attributes": [
-                        {
-                          "name": "since",
-                          "value": {
-                            "kind": "literal",
-                            "value": {
-                              "kind": "double",
-                              "value": 1.19
-                            }
-                          }
-                        }
-                      ],
-                      "identifier": "AllayDropItemOnBlock",
-                      "value": "allay_drop_item_on_block"
-                    },
-                    {
-                      "identifier": "BeeNestDestroyed",
-                      "value": "bee_nest_destroyed"
-                    }
-                  ]
-                }
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 13,
-                      "end": 20
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 13
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 20
-                      }
-                    },
-                    "fullRange": {
-                      "start": 0,
-                      "end": 132
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 3,
-                        "character": 1
-                      }
-                    },
-                    "contributor": "binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
-              }
-            }
-          ]
         }
       }
     }

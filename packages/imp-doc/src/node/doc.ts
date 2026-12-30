@@ -1,22 +1,14 @@
 import type * as core from '@spyglassmc/core'
 
-/** Access policy resolved by a doc directive before the target is bound. */
+type LocalAccess = {
+	visibility: 'local'
+}
+
 export type DocAccess =
+	| ((core.SymbolAccess | LocalAccess) & { overrideLevel?: number })
 	| {
 		visibility?: undefined
 		overrideLevel: number
-	}
-	| {
-		visibility:
-			| 'local'
-			| typeof core.SymbolIsotopeScope.Internal
-			| typeof core.SymbolIsotopeScope.Public
-		overrideLevel?: number
-	}
-	| {
-		visibility: typeof core.SymbolIsotopeScope.Private | typeof core.SymbolIsotopeScope.Protected
-		visibleWithin: core.IsotopeVisibility[]
-		overrideLevel?: number
 	}
 
 export interface DocNode extends core.AstNode {
@@ -32,7 +24,8 @@ export interface DocNode extends core.AstNode {
 	isFunctionHeader?: boolean
 	isImplicitFunction?: boolean
 	valid: boolean
-	access?: DocAccess[]
+	access?: core.SymbolAccessList | readonly [LocalAccess]
+	overrideLevel?: number
 }
 
 export interface DocDirectiveNode extends core.AstNode {

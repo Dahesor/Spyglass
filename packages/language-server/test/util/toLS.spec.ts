@@ -12,7 +12,7 @@ import {
 describe('indexed document symbols', () => {
 	for (const hierarchical of [false, true]) {
 		it(`matches the full table outline (hierarchical=${hierarchical})`, t => {
-			const util = new core.SymbolService(new core.SymbolStorage({}))
+			const util = new core.SymbolService(new core.SymbolStorage())
 			const doc = TextDocument.create('file:///current.mcfunction', 'mcfunction', 0, 'test')
 			util.contributeAs('binder', () => {
 				util.query(doc, 'function', 'current').enter({ usage: { type: 'definition' } })

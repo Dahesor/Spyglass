@@ -1,19 +1,153 @@
-import { describe, it } from 'node:test'
+import { describe, it, type TestContext } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import {
 	BinderContext,
 	LocalSymbol,
-	SymbolIsotopeProvider,
-	SymbolIsotopeScope,
 	SymbolService,
+	SymbolSource,
 	SymbolStorage,
 	SymbolTable,
+	SymbolVisibility,
 } from '../../lib/index.js'
 import { mockProjectData } from '../utils.ts'
 
 const doc = TextDocument.create('file:///test.mcfunction', 'mcfunction', 0, '')
 
 describe('SymbolStorage ownership', () => {
+	it('rejects plain objects as live tables', (t: TestContext) => {
+		// @ts-expect-error A plain object inherits names from Object.prototype.
+		t.assert.throws(() => new SymbolStorage({}), TypeError)
+		const service = new SymbolService(new SymbolStorage())
+		t.assert.throws(() => {
+			// @ts-expect-error Local tables also require a null prototype.
+			service.queryInTable({ kind: 'local', table: {} }, doc, 'test', 'x')
+		}, TypeError)
+		t.assert.ok(!Object.getPrototypeOf(SymbolTable.create()))
+	})
+
+	it('preserves null prototypes across cache, view and dependency boundaries', (t: TestContext) => {
+		const storage = new SymbolStorage()
+		const usage = { type: 'definition' } as const
+		const parent: string = 'constructor'
+		const child: string = 'toString'
+		storage.enter('__proto__', [parent], { usage }, doc)
+		storage.enter('__proto__', [parent, child], { usage }, doc)
+		const exported = storage.getDependencyExports('dep')
+		const consumer = new SymbolStorage()
+		consumer.mergeDependencySymbols(exported)
+		for (
+			const table of [
+				storage.global,
+				SymbolTable.deserialize(SymbolTable.serialize(storage.global)),
+				storage.createView(doc.uri).global,
+				exported,
+				consumer.global,
+			]
+		) {
+			const map = table['__proto__']!
+			const members = map[parent].members!
+			t.assert.ok(!Object.getPrototypeOf(table))
+			t.assert.ok(!Object.getPrototypeOf(map))
+			t.assert.ok(!Object.getPrototypeOf(members))
+			t.assert.equal(members[child].identifier, child)
+			t.assert.equal(members['valueOf'], undefined)
+		}
+	})
+
+	it('shares delayed global writes and indexes between services using the same storage', t => {
+		const owner = new SymbolStorage()
+		const reader = new SymbolService(owner)
+		const writer = new SymbolService(owner).cloneDelayed()
+		const target = { kind: 'global' } as const
+		const query = reader.query(doc, 'test', 'x')
+		query.enterContribution('private', {
+			data: {
+				access: [{ visibility: SymbolVisibility.Private, visibleWithin: [{ glob: doc.uri }] }],
+				desc: 'old',
+			},
+			usage: { type: 'declaration' },
+		})
+		t.assert.equal(query.symbolView?.desc, 'old')
+		const other = 'file:///other.mcfunction'
+		writer.queryInTable(target, other, 'test', 'x').enterContribution('private', {
+			data: { desc: 'new', origin: { uri: other } },
+			usage: { type: 'implementation' },
+		})
+		t.assert.equal(query.symbolView?.desc, 'old')
+		writer.applyDelayedEdits()
+		t.assert.equal(query.symbolView?.desc, 'new')
+		t.assert.equal(query.symbolView?.implementation?.length, 1)
+		t.assert.equal(owner.getPaths(other).size, 1)
+		const unrelated = new SymbolStorage()
+		t.assert.equal(unrelated.getPaths(other).size, 0)
+		t.assert.throws(() => unrelated.removeLocations(owner.global['test']!['x'], () => true))
+		owner.clear({ uri: other })
+		t.assert.equal(query.symbolView, undefined)
+		t.assert.equal(owner.getPaths(other).size, 0)
+		t.assert.equal(owner.getPaths(doc.uri).size, 1)
+	})
+
+	it('keeps paths, contribution origins and aliases independent of caller-owned inputs', t => {
+		const storage = new SymbolStorage()
+		const service = new SymbolService(storage)
+		const path = ['x']
+		const origin = { uri: doc.uri }
+		const aliasOf = { category: 'test', path: ['target'] }
+		service.query(doc, 'test', 'target').enter({ usage: { type: 'definition' } })
+		const symbol = storage.enter('test', path, {
+			data: { origin, relations: { aliasOf } },
+			usage: { type: 'definition' },
+		}, doc)
+		path[0] = 'changed'
+		origin.uri = 'file:///changed'
+		aliasOf.path[0] = 'changed'
+		t.assert.deepEqual(symbol.path, ['x'])
+		t.assert.equal(service.resolveAlias(symbol, doc.uri)?.identifier, 'target')
+		storage.clear({ uri: doc.uri })
+		t.assert.equal(service.lookup('test', ['x']).symbol, undefined)
+	})
+
+	it('preserves the symbol and its indexes if a removal predicate throws', t => {
+		const storage = new SymbolStorage()
+		const symbol = storage.enter('test', ['x'], { usage: { type: 'definition' } }, doc)
+		storage.enter('test', ['x'], { usage: { type: 'reference' } }, 'file:///other')
+		t.assert.throws(() =>
+			storage.removeLocations(symbol, ({ type }) => {
+				if (type === 'reference') {
+					throw new Error('cancel')
+				}
+				return true
+			}), /cancel/)
+		t.assert.equal(symbol.usages.definition?.length, 1)
+		t.assert.equal(storage.getPaths(doc.uri).size, 1)
+		t.assert.equal(storage.getPaths('file:///other').size, 1)
+	})
+
+	it('clears a view before lookup without losing or changing symbols in the project', t => {
+		const project = new SymbolService(new SymbolStorage())
+		const other = 'file:///other.mcfunction'
+		project.query(other, 'test', 'parent').enter({ usage: { type: 'definition' } })
+		project.query(doc, 'test', 'parent', 'child').enter({ data: { desc: 'metadata only' } })
+		project.query(doc, 'test', 'reference').enter({ usage: { type: 'reference' } })
+		project.query(other, 'test', 'unrelated').enter({ usage: { type: 'definition' } })
+		const before = SymbolTable.serialize(project.storage.global)
+
+		const view = new SymbolService(project.storage.createView(doc.uri))
+		view.clear({ uri: doc.uri })
+		t.assert.equal(view.query(doc, 'test', 'parent', 'child').symbol, undefined)
+		t.assert.equal(view.query(doc, 'test', 'reference').symbol, undefined)
+		t.assert.deepEqual(Object.keys(view.query(doc, 'test', 'parent').visibleMembers), [])
+		t.assert.deepEqual(Object.keys(view.storage.global['test']!), ['parent', 'unrelated'])
+		t.assert.deepEqual(view.getSymbolsInFile(other).map(s => s.identifier), ['parent'])
+
+		const unrelated = view.query(doc, 'test', 'unrelated')
+		t.assert.notEqual(unrelated.symbol, project.query(doc, 'test', 'unrelated').symbol)
+		t.assert.equal(view.getSymbolsInFile(other).length, 2)
+		view.query(doc, 'test', 'reference').enter({ usage: { type: 'definition' } })
+		t.assert.equal(view.getSymbolsInFile(doc.uri).length, 1)
+		t.assert.equal(SymbolTable.serialize(project.storage.global), before)
+	})
+
 	it('treats inherited object names as ordinary category and member names', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const query = service.query(doc, 'constructor', 'toString')
@@ -21,7 +155,7 @@ describe('SymbolStorage ownership', () => {
 		query.enter({ usage: { type: 'definition' } })
 		query.member('__proto__', child => child.enter({ usage: { type: 'definition' } }))
 		t.assert.deepEqual(Object.keys(query.visibleMembers), ['__proto__'])
-		const exported = SymbolTable.getDependencyExports(service.storage.global, 'package')
+		const exported = service.storage.getDependencyExports('package')
 		const imports = new SymbolService(new SymbolStorage(exported))
 		const restored = SymbolTable.deserialize(SymbolTable.serialize(service.storage.global))
 		for (const symbols of [service, imports, new SymbolService(new SymbolStorage(restored))]) {
@@ -43,12 +177,12 @@ describe('SymbolStorage ownership', () => {
 		t.assert.equal(service.resolveAlias(service.lookup('test', ['a']).symbol), undefined)
 	})
 
-	it('resolves delayed isotope writes after a parent is created', t => {
+	it('resolves delayed contribution writes after a parent is created', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const branch = service.cloneDelayed()
 		branch.query(doc, 'test', 'parent').enter({ usage: { type: 'definition' } })
-		branch.query(doc, 'test', 'parent', 'child').enterIsotope('doc', {
-			data: { scope: SymbolIsotopeScope.Public, source: SymbolIsotopeProvider.Explicit },
+		branch.query(doc, 'test', 'parent', 'child').enterContribution('doc', {
+			data: { access: [{ visibility: SymbolVisibility.Public }], source: SymbolSource.Explicit },
 			usage: { type: 'declaration' },
 		})
 		branch.applyDelayedEdits()
@@ -149,6 +283,9 @@ describe('SymbolStorage ownership', () => {
 			service.getSymbolsInFile('').map(symbol => symbol.identifier),
 			['empty'],
 		)
+		service.clear({ uri: '' })
+		t.assert.equal(service.query('', 'test', 'empty').symbol, undefined)
+		t.assert.equal(service.query(doc, 'test', 'file').symbol?.identifier, 'file')
 	})
 
 	it('makes delayed writes visible to other contexts only after commit', t => {

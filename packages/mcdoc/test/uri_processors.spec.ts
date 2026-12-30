@@ -11,13 +11,16 @@ describe('mcdoc uriBinder()', () => {
 		const ctx = UriBinderContext.create(project)
 		ctx.symbols.contributeAs('uri_binder', () => uriBinder([uri], ctx))
 		ctx.symbols.contributeAs('binder', () => {
-			ctx.symbols.query(docUri, 'mcdoc', '::example').enterIsotope('doc', {
-				data: { scope: 0, visibleWithin: [{ glob: '**/private/**' }], source: 0 },
+			ctx.symbols.query(docUri, 'mcdoc', '::example').enterContribution('doc', {
+				data: {
+					access: [{ visibility: 0, visibleWithin: [{ glob: '**/private/**' }] }],
+					source: 0,
+				},
 				usage: { type: 'declaration' },
 			})
 		})
 		const symbol = project.symbolStorage.global.mcdoc!['::example']
-		t.assert.equal(symbol.subcategory, 'module')
+		t.assert.equal(ctx.symbols.resolve(symbol, uri)?.subcategory, 'module')
 		t.assert.equal(ctx.symbols.viewFromContext(symbol, uri)?.definition?.[0].uri, uri)
 		ctx.symbols.clear({ uri: docUri })
 		t.assert.equal(ctx.symbols.viewFromContext(symbol, uri)?.definition?.[0].uri, uri)

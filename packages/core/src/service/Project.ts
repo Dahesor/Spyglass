@@ -18,15 +18,12 @@ import { file } from '../parser/index.js'
 import { traversePreOrder } from '../processor/index.js'
 import type { PosRangeLanguageError } from '../source/index.js'
 import { LanguageError, Range, Source } from '../source/index.js'
-import { SymbolImport } from '../symbol/imported.js'
 import {
 	type GlobalSymbolTable,
 	LocalSymbol,
-	SymbolPath,
+	SymbolImport,
 	SymbolService,
 	SymbolStorage,
-	SymbolTable,
-	SymbolUtil,
 } from '../symbol/index.js'
 import { CacheService } from './CacheService.js'
 import type { Config, PartialConfig } from './Config.js'
@@ -291,24 +288,12 @@ export class Project extends EventDispatcher<{
 		}
 		for (const [root, entry] of this.#dependencyImports) {
 			if (fileUtil.isSubUriOf(uri, root)) {
-				for (const category of ['mcdoc', 'mcdoc/dispatcher']) {
-					entry.storage.global[category] = this.symbolStorage.global[category] ??= {}
-				}
 				return entry.storage
 			}
 		}
 		return this.symbolStorage
 	}
 
-	private publishDependency(
-		root: string,
-		symbolService = new SymbolService(this.symbolStorage),
-	): void {
-		const entry = this.#dependencyImports.get(root)!
-		const exported = SymbolTable.getDependencyExports(entry.storage.global, entry.checksum)
-		SymbolImport.removeDependencySymbols(symbolService, entry.checksum, false)
-		SymbolImport.mergeDependencySymbols(symbolService, exported)
-	}
 	#dependencyFiles: Set<string> | undefined
 
 	#roots: readonly RootUriString[] = []
@@ -399,7 +384,7 @@ export class Project extends EventDispatcher<{
 
 		this.cacheService = new CacheService(cacheRoot, this)
 		this.#configService = new ConfigService(this, defaultConfig)
-		this.symbolStorage = this.createSymbolStorage({})
+		this.symbolStorage = this.createSymbolStorage()
 
 		this.#ctx = {}
 
@@ -713,7 +698,10 @@ export class Project extends EventDispatcher<{
 				for (const uri of files) {
 					this.removeCachedTextDocument(uri)
 				}
-				this.#dependencyImports.set(root, { checksum, storage: this.createSymbolStorage({}) })
+				this.#dependencyImports.set(root, {
+					checksum,
+					storage: this.symbolStorage.createDependencyStorage(),
+				})
 			}
 		}
 		for (const checksum of previousImports.values()) {
@@ -757,8 +745,8 @@ export class Project extends EventDispatcher<{
 				]),
 			])
 		}
-		for (const root of this.#dependencyImports.keys()) {
-			this.publishDependency(root, symbolService)
+		for (const { storage, checksum } of this.#dependencyImports.values()) {
+			SymbolImport.replaceDependencySymbols(symbolService, storage, checksum)
 		}
 		__profiler.task('Bind URIs')
 
@@ -790,7 +778,7 @@ export class Project extends EventDispatcher<{
 			await this.ensureBindingStarted(uri)
 			__bindProfiler.task(uri)
 		}
-		for (const root of this.#dependencyImports.keys()) {
+		for (const [root, { storage, checksum }] of this.#dependencyImports) {
 			this.#activeDependencyRoot = root
 			for (
 				const uri of files.filter(uri =>
@@ -800,7 +788,7 @@ export class Project extends EventDispatcher<{
 				await this.ensureBindingStarted(uri)
 				__bindProfiler.task(uri)
 			}
-			this.publishDependency(root, symbolService)
+			SymbolImport.replaceDependencySymbols(symbolService, storage, checksum)
 		}
 		this.#activeDependencyRoot = undefined
 		for (const uri of files.filter(uri => !this.#dependencyFiles!.has(uri))) {
@@ -1032,72 +1020,9 @@ export class Project extends EventDispatcher<{
 		if (node.binderErrors && node.checkerErrors) {
 			return
 		}
-		const storage = this.createViewStorage(doc.uri)
+		const storage = this.symbolStorage.createView(doc.uri)
 		await this.bindDocument(doc, node, storage)
 		await this.check(doc, node, storage)
-	}
-
-	private createViewStorage(uri: string): SymbolStorage {
-		const storage = this.createSymbolStorage({})
-		for (const [category, source] of Object.entries(this.symbolStorage.global)) {
-			if (!source) {
-				continue
-			}
-			const deleted = new Set<string | symbol>()
-			const map: typeof source = new Proxy<typeof source>(Object.create(null), {
-				get: (target, key, receiver) => {
-					if (
-						typeof key !== 'string' || Object.hasOwn(target, key) || deleted.has(key)
-						|| !Object.hasOwn(source, key)
-					) {
-						return Reflect.get(target, key, receiver)
-					}
-					const copied = SymbolTable.copyForView(source[key])
-					const symbol = target[key] = copied[key]
-					symbol.parentMap = map
-					SymbolUtil.forEachSymbolInMap(copied, child => {
-						storage.markForTrim(child)
-						SymbolUtil.forEachLocationOfSymbol(
-							child,
-							({ location }) => storage.recordLocationAdded(child, location),
-						)
-					})
-					return symbol
-				},
-				set: (target, key, value) => Reflect.set(target, key, value),
-				has: (target, key) =>
-					Reflect.has(target, key) || !deleted.has(key) && Reflect.has(source, key),
-				ownKeys: target => [
-					...new Set([
-						...Reflect.ownKeys(source).filter(key => !deleted.has(key)),
-						...Reflect.ownKeys(target),
-					]),
-				],
-				getOwnPropertyDescriptor: (target, key) =>
-					Reflect.getOwnPropertyDescriptor(target, key)
-						?? (deleted.has(key)
-							? undefined
-							: Reflect.getOwnPropertyDescriptor(source, key) && {
-								configurable: true,
-								enumerable: true,
-								get: () => Reflect.get(map, key),
-								set: (value: unknown) => {
-									Reflect.set(map, key, value)
-								},
-							}),
-				deleteProperty: (target, key) => {
-					deleted.add(key)
-					return Reflect.deleteProperty(target, key)
-				},
-			})
-			SymbolUtil.put(storage.global, category, map)
-		}
-		const symbols = new SymbolService(storage)
-		for (const key of this.symbolStorage.getPaths(uri)) {
-			const path = SymbolPath.fromString(key)
-			symbols.lookup(path.category, path.path)
-		}
-		return storage
 	}
 
 	private async bindDocument(
@@ -1121,8 +1046,7 @@ export class Project extends EventDispatcher<{
 			if (viewStorage) {
 				ctx.ensureBindingStarted = async () => {}
 			}
-			ctx.symbols.clear({ contributor: 'binder', uri: doc.uri })
-			LocalSymbol.clear(ctx.symbols, node, { contributor: 'binder', uri: doc.uri })
+			ctx.symbols.clearDocument(node, { contributor: 'binder', uri: doc.uri })
 			await ctx.symbols.contributeAsAsync('binder', async () => {
 				const proxy = StateProxy.create(node)
 				await binder(proxy, ctx)
@@ -1159,8 +1083,7 @@ export class Project extends EventDispatcher<{
 			if (viewStorage) {
 				ctx.ensureBindingStarted = async () => {}
 			}
-			ctx.symbols.clear({ contributor: 'checker', uri: doc.uri })
-			LocalSymbol.clear(ctx.symbols, node, { contributor: 'checker', uri: doc.uri })
+			ctx.symbols.clearDocument(node, { contributor: 'checker', uri: doc.uri })
 			await ctx.symbols.contributeAsAsync('checker', async () => {
 				await checker(StateProxy.create(node), ctx)
 				node.checkerErrors = ctx.err.dump()
@@ -1266,12 +1189,16 @@ export class Project extends EventDispatcher<{
 
 			const node = this.parse(doc)
 			await this.bindDocument(doc, node)
-			for (const root of this.#dependencyImports.keys()) {
+			for (const [root, entry] of this.#dependencyImports) {
 				if (
 					!uri.endsWith('.mcdoc') && root !== this.#activeDependencyRoot
 					&& fileUtil.isSubUriOf(uri, root)
 				) {
-					this.publishDependency(root)
+					SymbolImport.replaceDependencySymbols(
+						new SymbolService(this.symbolStorage),
+						entry.storage,
+						entry.checksum,
+					)
 				}
 			}
 			this.emit('documentUpdated', { doc, node })
@@ -1578,7 +1505,7 @@ export class Project extends EventDispatcher<{
 		await this.#configService.onEditorConfigurationUpdate(editorConfiguration)
 	}
 
-	private createSymbolStorage(table: GlobalSymbolTable): SymbolStorage {
+	private createSymbolStorage(table?: GlobalSymbolTable): SymbolStorage {
 		let context: ContextBase | undefined
 		return new SymbolStorage(table, uri => {
 			if (!context || context.roots !== this.roots || context.project !== this.ctx) {

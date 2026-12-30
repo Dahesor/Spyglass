@@ -25,8 +25,8 @@ import type { CompleterContext, MetaRegistry } from '../../service/index.js'
 import { LinterConfigValue } from '../../service/index.js'
 import type { RangeLike } from '../../source/index.js'
 import { Range } from '../../source/index.js'
-import type { SymbolIsotope, SymbolView } from '../../symbol/index.js'
-import { Isotope, LocalSymbol, SymbolUtil } from '../../symbol/index.js'
+import type { SymbolView } from '../../symbol/index.js'
+import { SymbolUtil } from '../../symbol/index.js'
 import type { ColorTokenType } from '../colorizer/index.js'
 import type { Completer } from './Completer.js'
 import { CompletionItem, CompletionKind } from './Completer.js'
@@ -185,7 +185,7 @@ export const resourceLocation: Completer<ResourceLocationNode> = (node, ctx) => 
 		const append = (
 			target: CompletionItem[],
 			id: string,
-			symbol?: SymbolIsotope | LocalSymbol,
+			symbol?: SymbolView,
 		) => {
 			const label = node.options.namespacePathSep === '.'
 				? id.replace(ResourceLocation.NamespacePathSep, '.')
@@ -203,28 +203,17 @@ export const resourceLocation: Completer<ResourceLocationNode> = (node, ctx) => 
 			}
 			target.push(item)
 		}
-		const symbols = category === undefined ? undefined : ctx.symbols.getScopedSymbols(category, {
+		const symbols = category === undefined ? undefined : ctx.symbols.query({
 			doc: ctx.doc,
 			node: node as ResourceLocationNode,
-		})
+		}, category).visibleMemberViews
 		for (const key of symbols ? Object.keys(symbols) : node.options.pool ?? []) {
-			let symbol: SymbolIsotope | LocalSymbol | undefined
+			let symbol: SymbolView | undefined
 			if (symbols) {
-				const raw = symbols[key]
-				symbol = LocalSymbol.is(raw)
-					? raw
-					: Isotope.selectIsotope(
-						raw,
-						ctx.doc.uri,
-						ctx.symbols.storage.resolveResourceLocation,
-					)
-				if (!symbol) {
-					continue
-				}
-				const usages = 'usages' in symbol ? symbol.usages : symbol
+				symbol = symbols[key]
 				if (
 					!tag && thisKey === undefined
-					&& (usages.declaration?.[0] ?? usages.definition?.[0])?.uri === ctx.doc.uri
+					&& (symbol.declaration?.[0] ?? symbol.definition?.[0])?.uri === ctx.doc.uri
 				) {
 					thisKey = key
 				}
@@ -235,8 +224,8 @@ export const resourceLocation: Completer<ResourceLocationNode> = (node, ctx) => 
 					continue
 				}
 				if (
-					!usages.declaration?.length && !usages.definition?.length
-					&& !usages.implementation?.length
+					!symbol.declaration?.length && !symbol.definition?.length
+					&& !symbol.implementation?.length
 				) {
 					continue
 				}
@@ -370,20 +359,14 @@ export function escapeString(value: string, quote?: Quote) {
 
 export const symbol: Completer<SymbolBaseNode> = (node, ctx) => {
 	const path = node.options.parentPath ?? []
-	const symbols = ctx.symbols.getScopedSymbols(node.options.category, {
-		doc: ctx.doc,
-		node: node as SymbolBaseNode,
-	}, path)
+
+	const symbols = ctx.symbols.query(
+		{ doc: ctx.doc, node: node as SymbolBaseNode },
+		node.options.category,
+		...path,
+	).visibleMemberViews
 	return Object.entries(symbols)
-		.map(([k, v]) =>
-			[
-				k,
-				ctx.symbols.viewFromContext(v, ctx.doc.uri),
-			] as const
-		)
-		.filter((entry): entry is readonly [string, SymbolView] =>
-			!!entry[1] && SymbolUtil.isDeclared(entry[1])
-		)
+		.filter(([, view]) => SymbolUtil.isDeclared(view))
 		.map(([k, v]) => {
 			const item = CompletionItem.create(k, node, {
 				kind: CompletionKind.Variable,

@@ -85,7 +85,7 @@ class PublicDirective extends AccessModifierDirective {
 		_directive: core.DeepReadonly<DocDirectiveNode>,
 		_node: DocNode,
 	): DocAccess {
-		return { visibility: core.SymbolIsotopeScope.Public }
+		return { visibility: core.SymbolVisibility.Public }
 	}
 }
 
@@ -97,7 +97,7 @@ class PrivateDirective extends ScopedAccessModifierDirective {
 		ctx: core.BinderContext,
 	): DocAccess {
 		return {
-			visibility: core.SymbolIsotopeScope.Private,
+			visibility: core.SymbolVisibility.Private,
 			visibleWithin: this.withinRules(directive, ctx) ?? this.parentRules('%parent', ctx),
 		}
 	}
@@ -151,9 +151,9 @@ class ProtectedDirective extends ScopedAccessModifierDirective {
 	): DocAccess {
 		const namespace = ctx.meta.resolveResourceLocation?.(ctx.doc.uri, ctx)?.namespace
 		return {
-			visibility: core.SymbolIsotopeScope.Protected,
+			visibility: core.SymbolVisibility.Protected,
 			visibleWithin: this.withinRules(directive, ctx)
-				?? (namespace === undefined ? [] : [{ namespace }]),
+				?? (namespace === undefined ? [{ glob: '' }] : [{ namespace }]),
 		}
 	}
 }
@@ -164,7 +164,7 @@ class InternalDirective extends AccessModifierDirective {
 		_directive: core.DeepReadonly<DocDirectiveNode>,
 		_node: DocNode,
 	): DocAccess {
-		return { visibility: core.SymbolIsotopeScope.Internal }
+		return { visibility: core.SymbolVisibility.Internal }
 	}
 }
 

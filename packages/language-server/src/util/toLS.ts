@@ -122,12 +122,17 @@ export function documentSymbol(
 }
 
 export function documentSymbols(
-	map: core.SymbolMap = {},
+	map: core.SymbolMap | undefined,
 	doc: TextDocument,
 	hierarchicalSupport: boolean | undefined,
 	supportedKinds: ls.SymbolKind[] = [],
 ): ls.DocumentSymbol[] {
-	return documentSymbolsFromSymbols(Object.values(map), doc, hierarchicalSupport, supportedKinds)
+	return documentSymbolsFromSymbols(
+		map ? Object.values(map) : [],
+		doc,
+		hierarchicalSupport,
+		supportedKinds,
+	)
 }
 
 export function documentSymbolsFromSymbols(
@@ -388,26 +393,28 @@ export function symbolInformation(
 }
 
 function firstSymbolLocation(symbol: core.Symbol, uri?: string): core.SymbolLocation | undefined {
-	for (const owner of core.SymbolUtil.allUsageContainers(symbol)) {
-		for (
-			const type of ['declaration', 'definition', 'implementation', 'typeDefinition'] as const
-		) {
-			const location = uri === undefined
-				? owner[type]?.[0]
-				: owner[type]?.find(l => l.uri === uri)
-			if (location) {
-				return location
-			}
+	const owner = core.SymbolUtil.getActiveUsages(symbol)
+	for (
+		const type of ['declaration', 'definition', 'implementation', 'typeDefinition'] as const
+	) {
+		const location = uri === undefined
+			? owner[type]?.[0]
+			: owner[type]?.find(l => l.uri === uri)
+		if (location) {
+			return location
 		}
 	}
 	return undefined
 }
 
 export function symbolInformationArray(
-	map: core.SymbolMap = {},
+	map: core.SymbolMap | undefined,
 	query: string,
 	supportedKinds: ls.SymbolKind[] = [],
 ): ls.SymbolInformation[] {
+	if (!map) {
+		return []
+	}
 	return Object.values(map).filter((s) => s.identifier.includes(query)).map((s) =>
 		[
 			s,

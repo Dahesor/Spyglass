@@ -1,5 +1,7 @@
 import rfdc from 'rfdc'
 import type { LocalSymbol } from './local.js'
+import { cloneMetadata, linkOwned } from './util/link.js'
+import { storeUsages } from './util/location.js'
 // import { TypedEmitter } from 'tiny-typed-emitter'
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type { DeepReadonly } from '../common/index.js'
@@ -348,36 +350,41 @@ export const enum SymbolAccessType {
 	Write,
 }
 
-export enum SymbolIsotopeProvider {
-	/** Explicit definition */
+/** Contribution sources in descending priority order.*/
+export enum SymbolSource {
+	/** Explicitly declared through {@link SymbolQuery.declare} */
 	Explicit,
-	/** From an imported pack */
-	Imported,
-	/** Built in resources from Spyglass */
-	Builtin,
-	/** An independent provider */
+	/** Contributed through ordinary symbol binding. (default) */
 	Regular,
-	/** fallback for those without a matching declaration. */
-	Implicit,
+	/** Predefined by a symbol registrar. */
+	Builtin,
 }
 
-export const IsotopeScopesGlobal = {
-	/** Visible inside project */
+export const SymbolVisibility = {
+	/** Visible inside a specific scope. Not exported */
+	Private: 0,
+	/** Visible inside a specific scope. Exported as dependency */
+	Protected: 1,
+	/** Visible within the entire project but not exported */
 	Internal: 2,
-	/** Visible globally */
+	/** Visible everywhere. Exported as dependency */
 	Public: 3,
 } as const
+export type SymbolVisibility = (typeof SymbolVisibility)[keyof typeof SymbolVisibility]
 
-export const SymbolIsotopeScope = {
-	/** Visible within this project with constraints; not exported. */
-	Private: 0,
-	/** Visible with constraints; exported. */
-	Protected: 1,
-	...IsotopeScopesGlobal,
-} as const
+export type VisibilityRules = readonly [VisibilityRule, ...VisibilityRule[]]
 
-export type IsotopeScope = (typeof SymbolIsotopeScope)[keyof typeof SymbolIsotopeScope]
-export type IsotopeScopeGlobal = (typeof IsotopeScopesGlobal)[keyof typeof IsotopeScopesGlobal]
+export type SymbolAccess =
+	| {
+		visibility: typeof SymbolVisibility.Public | typeof SymbolVisibility.Internal
+		visibleWithin?: never
+	}
+	| {
+		visibility: typeof SymbolVisibility.Private | typeof SymbolVisibility.Protected
+		visibleWithin: VisibilityRules
+	}
+
+export type SymbolAccessList = readonly [SymbolAccess, ...SymbolAccess[]]
 
 export interface SymbolPath {
 	category: string
@@ -431,60 +438,25 @@ export interface SymbolMetadata {
 	 * A map of related symbols. Only symbols in the global symbol table can be specified here.
 	 */
 	relations?: { aliasOf?: SymbolPath; [relationship: string]: SymbolPath | undefined }
-	/**
-	 * An optional subcategory. Symbols under the same category but having different
-	 * subcategories may be used interchangeablely in certain context. e.g. both
-	 * mcdoc struct and mcdoc enums can be used to describe the type of a field,
-	 * but cannot be used in a `/function` command, so they should be put in a category
-	 * other than `mcdoc` (like `function`), and with different subcategories.
-	 */
-	subcategory?: string
 }
 
-/**
- * An isotope of a symbol is a different set of metadata associated with the same symbol.\
- * Different isotopes can take effect in different contexts.
- */
-export interface SymbolIsotope {
-	/**
-	 * The scope of this isotope. Smaller scopes always have higher priority over larger scopes.
-	 */
-	scope: IsotopeScope
-	/** Visibility rules. Entries are ORed together.*/
-	visibleWithin?: IsotopeVisibility[]
-	/**
-	 * Usage storage.
-	 * Public and Internal scoped isotopes each share one object.
-	 * Each restricted isotope own a separate object.
-	 */
-	usages: SymbolUsages
-	/** The originating document and contributor. */
-	origin?: { uri: string; contributor?: string }
-	identifier: string
-	/**
-	 * Which source provides this isotope.
-	 */
-	source: SymbolIsotopeProvider
-	/**
-	 * The entity that provides this isotope.
-	 */
-	providerName?: unknown
-	/**
-	 * The override level of this isotope. Higher levels are priorized.
-	 */
-	overrideLevel?: number
-	/**
-	 * The documentation for this Isotope.
-	 */
-	desc?: string
-	/** Whether this isotope marks the symbol as deprecated. */
-	deprecated?: boolean
-	/** Custom information about this isotope. */
-	data?: unknown
+/** A source of metadata. */
+export interface SymbolContribution extends DeepReadonly<SymbolMetadata> {
+	readonly identifier: string
+	readonly source: SymbolSource
+	readonly origin: { readonly uri: string; readonly contributor?: string }
+	readonly importedFrom?: string
+	/** At least one policy, with one entry per visibility. Matching any policy grants access. */
+	readonly access: DeepReadonly<SymbolAccessList>
+	/** Higher levels take precedence at equal visibility. Defaults to 0. */
+	readonly overrideLevel?: number
+	/** Description of the symbol. */
+	readonly desc?: string
+	readonly deprecated?: boolean
 }
 
 /** Visibility rules. Different checks are ANDed together within a single rule */
-export interface IsotopeVisibility {
+export interface VisibilityRule {
 	/** Glob pattern to check.*/
 	glob?: string
 	/** Exact resource namespace. */
@@ -493,26 +465,13 @@ export interface IsotopeVisibility {
 	path?: string
 }
 
-export type SymbolUsages = Partial<Record<SymbolUsageType, SymbolLocation[]>>
+/** @internal */
+export type MutableSymbolUsages = Partial<Record<SymbolUsageType, SymbolLocation[]>>
+export type SymbolUsages = DeepReadonly<MutableSymbolUsages>
 
 export const SymbolUsageTypes = Object.freeze(
 	['definition', 'declaration', 'implementation', 'reference', 'typeDefinition'] as const,
 )
-
-export const SymbolGlobalScopeTypes = Object.freeze(
-	['public', 'internal'] as const,
-)
-
-export const SymbolRestrictedScopeTypes = Object.freeze(
-	['restricted'] as const,
-)
-
-export const SymbolScopeTypes = Object.freeze(
-	[...SymbolRestrictedScopeTypes, ...SymbolGlobalScopeTypes] as const,
-)
-export type SymbolRestrictedScopeType = (typeof SymbolRestrictedScopeTypes)[number]
-export type SymbolGlobalScopeType = (typeof SymbolGlobalScopeTypes)[number]
-export type SymbolScopeType = SymbolRestrictedScopeType | SymbolGlobalScopeType
 
 /** The usage type of a symbol
  * - `declaration`: The statement of existence of a symbol.
@@ -530,39 +489,99 @@ export namespace SymbolUsageType {
 
 export type Symbol = LocalSymbol | GlobalSymbol
 
-export interface SymbolBase extends Omit<SymbolMetadata, 'data'> {
+export interface SymbolBase<S extends Symbol = Symbol, M extends SymbolMap<S> = SymbolMap<S>> {
 	/**
 	 * The main category of this {@link Symbol}. Symbols in different categories are definitely
 	 * independent with each other. e.g. advancements and functions.
 	 */
 	category: string
+	/** A more specific kind within the category */
+	subcategory?: string
 	identifier: string
-	members?: SymbolMap
-	parentMap: SymbolMap
+	members?: M
+	parentMap: M
 	/**
 	 * The parent symbol of this symbol. Does not exist if the current symbol is not a member of another symbol.
 	 */
-	parentSymbol?: Symbol
+	parentSymbol?: S
 	path: readonly string[]
 }
 
-export interface GlobalSymbol extends SymbolBase {
+/** @internal Writable during table construction and inside SymbolStorage. */
+export interface MutableGlobalSymbol extends SymbolBase<MutableGlobalSymbol, MutableGlobalMap> {
 	isLocal?: false
-	scopes?: Partial<Record<SymbolScopeType, SymbolIsotope[]>>
-	/** References without a matching provider. */
-	unresolved?: Pick<SymbolUsages, 'reference'>
-	/** Kept for rebinding, but never exposed as a reference-only member. */
-	blockedByParent?: Pick<SymbolUsages, 'reference' | 'implementation'>
+	contributions: SymbolContribution[]
+	usages: MutableSymbolUsages
 }
+
+export type GlobalSymbol = DeepReadonly<MutableGlobalSymbol>
 
 /** A read-only contextual projection of the symbol */
 export interface SymbolView
-	extends Readonly<SymbolUsages>, Readonly<SymbolMetadata>, Readonly<SymbolPath>
+	extends SymbolUsages, DeepReadonly<SymbolMetadata>, Readonly<SymbolPath>
 {
 	readonly symbol: Symbol
 	readonly identifier: string
+	readonly subcategory?: string
 	readonly deprecated?: boolean
 	readonly desc?: string
+}
+
+export interface SymbolLookupResult {
+	/**
+	 * The {@link SymbolMap} that contains the symbol. If `symbol` is `undefined`, this property will be the map that could
+	 * potentially store the symbol if it's ever created. `undefined` if no such map exists.
+	 */
+	parentMap:
+		| SymbolMap
+		| undefined
+	/**
+	 * The {@link Symbol} of which `symbol` is a member. If `symbol` is `undefined`, this property will be the symbol that could
+	 * potentially store the symbol as a member if it's ever created. `undefined` if no such symbol exists.
+	 */
+	parentSymbol:
+		| Symbol
+		| undefined
+	/**
+	 * The {@link Symbol} corresponding to the `path`. `undefined` if no such symbol exists.
+	 */
+	symbol: Symbol | undefined
+}
+
+export function lookupSymbolInTable(
+	table: SymbolTable,
+	category: AllCategory,
+	path: readonly string[],
+): SymbolLookupResult
+export function lookupSymbolInTable(
+	table: SymbolTable,
+	category: string,
+	path: readonly string[],
+): SymbolLookupResult
+export function lookupSymbolInTable(
+	table: SymbolTable,
+	category: string,
+	path: readonly string[],
+): SymbolLookupResult {
+	let parentMap: SymbolMap | undefined = table[category]
+	let parentSymbol: Symbol | undefined
+	let symbol: Symbol | undefined
+	for (let i = 0; i < path.length; i++) {
+		symbol = parentMap?.[path[i]]
+		if (!symbol) {
+			if (i !== path.length - 1) {
+				parentSymbol = undefined
+				parentMap = undefined
+			}
+			break
+		}
+		if (i === path.length - 1) {
+			break
+		}
+		parentSymbol = symbol
+		parentMap = symbol.members
+	}
+	return { parentSymbol, parentMap, symbol }
 }
 
 export namespace Symbol {
@@ -580,20 +599,13 @@ export namespace Symbol {
 			}
 			return undefined
 		}
-		// TODO
-		// const map = table[category]
-		// for (const p of path) {
-		// }
-		return undefined
+		return lookupSymbolInTable(table, category, path).symbol
 	}
 }
 
-export interface SymbolLocationMetadata {
-	/** Dependency that contributed this location. */
-	importedFrom?: string
-	/** Metadata contributed by this location.*/
-	isotopeIdentifier?: string
-	/** If this symbol is defined by the exsistence of a file. */
+/** Properties of a usage supplied by its contributor. */
+export interface SymbolUsageMetadata {
+	/** Whether the existence of the file itself defines the symbol. */
 	fromFile?: boolean
 	/**
 	 * @default SymbolAccessType.Read
@@ -617,7 +629,7 @@ export type SymbolLocationBuiltInContributor =
 	| 'uri_binder'
 	| `symbol_registrar/${string}`
 
-export interface SymbolLocation extends SymbolLocationMetadata {
+interface LocationFields extends SymbolUsageMetadata {
 	uri: string
 	/**
 	 * The range of this symbol usage. It should contain exactly the symbol identifier itself, with no
@@ -658,6 +670,7 @@ export interface SymbolLocation extends SymbolLocationMetadata {
 	 */
 	contributor?: string
 }
+export type SymbolLocation = DeepReadonly<LocationFields>
 export namespace SymbolLocation {
 	/**
 	 * Records ranges for `file:` and `archive:` documents only. With just a URI, each
@@ -668,11 +681,11 @@ export namespace SymbolLocation {
 		range: RangeLike,
 		fullRange?: RangeLike,
 		contributor?: string,
-		additional?: SymbolLocationMetadata,
+		additional?: SymbolUsageMetadata,
 	): SymbolLocation {
 		const uri = typeof doc === 'string' ? doc : doc.uri
 		const hasRanges = uri.startsWith('file:') || uri.startsWith('archive:')
-		const location: SymbolLocation = hasRanges ? locate(doc, range) : { uri }
+		const location: LocationFields = hasRanges ? locate(doc, range) : { uri }
 		if (hasRanges && fullRange !== undefined) {
 			const full = locate(doc, fullRange)
 			location.fullRange = full.range
@@ -681,7 +694,16 @@ export namespace SymbolLocation {
 		if (contributor) {
 			location.contributor = contributor
 		}
-		return Object.assign(location, additional)
+		if (additional?.accessType !== undefined) {
+			location.accessType = additional.accessType
+		}
+		if (additional?.skipRenaming !== undefined) {
+			location.skipRenaming = additional.skipRenaming
+		}
+		if (additional?.fromFile !== undefined) {
+			location.fromFile = additional.fromFile
+		}
+		return location
 	}
 
 	function locate(doc: TextDocument | string, range: RangeLike): Location {
@@ -691,22 +713,34 @@ export namespace SymbolLocation {
 	}
 }
 
-export interface SymbolMap<S extends Symbol = Symbol> {
-	[identifier: string]: S
+declare const mapBrand: unique symbol
+declare const tableBrand: unique symbol
+
+/** @internal */
+export type MutableSymbolMap<S extends Symbol> = Record<string, S> & { readonly [mapBrand]: true }
+
+/** @internal */
+export function createSymbolMap<S extends Symbol = Symbol>(): MutableSymbolMap<S> {
+	return Object.create(null)
 }
 
-export interface SymbolTable<S extends Symbol = Symbol>
-	extends Partial<Record<AllCategory, SymbolMap<S>>>
-{
-	[category: string]: SymbolMap<S> | undefined
-}
+/** @internal */
+export type MutableGlobalMap = MutableSymbolMap<MutableGlobalSymbol>
+/** @internal */
+export type MutableSymbolTable<S extends Symbol, M extends SymbolMap<S> = MutableSymbolMap<S>> =
+	& Partial<Record<AllCategory, M>>
+	& Record<string, M | undefined>
+	& { readonly [tableBrand]: true }
+
+export type SymbolMap<S extends Symbol = Symbol> = Readonly<MutableSymbolMap<S>>
+export type SymbolTable<S extends Symbol = Symbol> = Readonly<MutableSymbolTable<S, SymbolMap<S>>>
 
 export type GlobalSymbolTable = SymbolTable<GlobalSymbol>
 
 export interface UnlinkedSymbol extends
 	Omit<
 		GlobalSymbol,
-		'category' | 'identifier' | 'members' | 'parentMap' | 'parentSymbol' | 'path' | 'scopes'
+		'category' | 'identifier' | 'members' | 'parentMap' | 'parentSymbol' | 'path'
 	>
 {
 	category?: undefined
@@ -715,14 +749,6 @@ export interface UnlinkedSymbol extends
 	parentMap?: undefined
 	parentSymbol?: undefined
 	path?: undefined
-	scopes?: Partial<
-		& Record<SymbolRestrictedScopeType, SymbolIsotope[]>
-		& Record<SymbolGlobalScopeType, UnlinkedSymbolIsotope[]>
-	>
-}
-
-export interface UnlinkedSymbolIsotope extends Omit<SymbolIsotope, 'usages'> {
-	usages?: SymbolUsages
 }
 
 export interface UnlinkedSymbolMap {
@@ -734,127 +760,34 @@ export interface UnlinkedSymbolTable extends Partial<Record<AllCategory, Unlinke
 }
 
 export namespace SymbolTable {
-	function unlinkIsotopes(isotopes: SymbolIsotope[]): UnlinkedSymbolIsotope[] {
-		return isotopes.map(({ usages, ...metadata }, index) =>
-			index === 0 ? { ...metadata, usages } : metadata
-		)
-	}
-
-	/** Get the symbols from the provided Symbol table that should be exported as dependencies */
-	export function getDependencyExports(
-		table: GlobalSymbolTable,
-		checksum: string,
-	): GlobalSymbolTable {
-		const copyMetadata = rfdc()
-		const projectMap = (map: SymbolMap): UnlinkedSymbolMap => {
-			const result: UnlinkedSymbolMap = Object.create(null)
-			for (const [name, symbol] of Object.entries(map)) {
-				const exported = symbol.scopes?.public?.filter(isotope =>
-					isotope.source !== SymbolIsotopeProvider.Imported
-				) ?? []
-				const ids = new Map(exported.map(isotope => [
-					isotope.identifier,
-					JSON.stringify([checksum, 'isotope', isotope.identifier]),
-				]))
-				const usages: SymbolUsages = {}
-				for (const type of SymbolUsageTypes) {
-					usages[type] = exported[0]?.usages[type]?.filter(location =>
-						location.importedFrom === undefined
-						&& (location.isotopeIdentifier === undefined
-							|| ids.has(location.isotopeIdentifier))
-					).map(location => ({
-						...location,
-						importedFrom: checksum,
-						isotopeIdentifier: location.isotopeIdentifier !== undefined
-							? ids.get(location.isotopeIdentifier)
-							: undefined,
-					}))
-				}
-				const publicIsotopes = exported.map(isotope => ({
-					...isotope,
-					identifier: ids.get(isotope.identifier)!,
-					source: SymbolIsotopeProvider.Imported,
-					providerName: checksum,
-					usages,
-				}))
-				const scopes: NonNullable<UnlinkedSymbol['scopes']> = {}
-				if (publicIsotopes.length) {
-					scopes.public = unlinkIsotopes(publicIsotopes)
-				}
-				for (const key of SymbolRestrictedScopeTypes) {
-					const isotopes = (symbol.scopes?.[key] ?? []).filter(isotope =>
-						isotope.source !== SymbolIsotopeProvider.Imported
-						&& isotope.scope === SymbolIsotopeScope.Protected
-					).map(isotope => {
-						const identifier = JSON.stringify([checksum, 'isotope', isotope.identifier])
-						const usages: SymbolUsages = {}
-						for (const type of SymbolUsageTypes) {
-							usages[type] = isotope.usages[type]?.map(location => ({
-								...location,
-								importedFrom: checksum,
-								isotopeIdentifier: location.isotopeIdentifier === undefined
-									? undefined
-									: identifier,
-							}))
-						}
-						return {
-							...isotope,
-							identifier,
-							source: SymbolIsotopeProvider.Imported,
-							providerName: checksum,
-							usages,
-						}
-					})
-					if (isotopes.length) {
-						scopes[key] = isotopes
-					}
-				}
-				if (
-					!SymbolScopeTypes.some(key =>
-						scopes[key]?.length
-					)
-				) {
-					continue
-				}
-				result[name] = {
-					subcategory: symbol.subcategory,
-					relations: copyMetadata(symbol.relations),
-					scopes: copyMetadata(scopes),
-					...(symbol.members ? { members: projectMap(symbol.members) } : {}),
-				}
-			}
-			return result
-		}
-		const exported: UnlinkedSymbolTable = Object.create(null)
-		for (const [category, map] of Object.entries(table)) {
-			// Shared mcdoc tables can be large and are never part of these exports. They also always have public scopes.
-			if (map && category !== 'mcdoc' && category !== 'mcdoc/dispatcher') {
-				exported[category] = projectMap(map)
-			}
-		}
-		return linkOwned(exported)
+	/** Create an empty global symbol table. */
+	export function create(): GlobalSymbolTable {
+		return Object.create(null)
 	}
 
 	/**
 	 * The passed-in parameter `table` won't be mutated.
 	 *
-	 * @returns A copied table with parent links and shared usage references restored.
+	 * @returns A copied table with parent links restored.
 	 */
 	export function link(table: UnlinkedSymbolTable): GlobalSymbolTable {
 		const clone = rfdc()
-		const copyMap = (map: UnlinkedSymbolMap): UnlinkedSymbolMap =>
-			Object.fromEntries(
-				Object.entries(map).map(([key, { members, ...metadata }]) => {
-					const copy = clone(metadata)
-					return [key, members ? { ...copy, members: copyMap(members) } : copy]
-				}),
-			)
-		return linkOwned(Object.fromEntries(
-			Object.entries(table).map(([category, map]) => [category, copyMap(map!)]),
-		))
+		function copyMap(map: UnlinkedSymbolMap): UnlinkedSymbolMap {
+			const result: UnlinkedSymbolMap = Object.create(null)
+			for (const [key, { members, ...metadata }] of Object.entries(map)) {
+				const copy = clone(metadata)
+				result[key] = members ? { ...copy, members: copyMap(members) } : copy
+			}
+			return result
+		}
+		const result: UnlinkedSymbolTable = Object.create(null)
+		for (const [category, map] of Object.entries(table)) {
+			if (map) {
+				result[category] = copyMap(map)
+			}
+		}
+		return linkOwned(result)
 	}
-
-	const cloneMetadata = rfdc({ circles: true })
 
 	function unlinkSymbol(symbol: Symbol): UnlinkedSymbol {
 		if (symbol.isLocal) {
@@ -867,104 +800,44 @@ export namespace SymbolTable {
 			parentSymbol: _parentSymbol,
 			path: _path,
 			members: _members,
-			scopes,
 			...metadata
 		} = symbol
-		const unlinkedScopes: UnlinkedSymbol['scopes'] = scopes ? {} : undefined
-		if (scopes && unlinkedScopes) {
-			for (const key of SymbolRestrictedScopeTypes) {
-				if (scopes[key]) {
-					unlinkedScopes[key] = scopes[key]
-				}
-			}
-			for (const key of SymbolGlobalScopeTypes) {
-				if (scopes[key]) {
-					unlinkedScopes[key] = unlinkIsotopes(scopes[key])
-				}
-			}
-		}
 		return {
-			...cloneMetadata(metadata),
+			...cloneMetadata({ ...metadata, usages: storeUsages(symbol.usages) }),
 			...(symbol.members ? { members: unlinkSymbolMap(symbol.members) } : {}),
-			...(unlinkedScopes ? { scopes: cloneMetadata(unlinkedScopes) } : {}),
 		}
 	}
 
 	/** Copy one subtree for a document view without following its parent links. */
 	export function copyForView(source: Symbol): SymbolMap<GlobalSymbol> {
-		const map = { [source.identifier]: unlinkSymbol(source) }
-		return linkOwned({ [source.category]: map })[source.category]!
+		const table: UnlinkedSymbolTable = Object.create(null)
+		const map: UnlinkedSymbolMap = Object.create(null)
+		map[source.identifier] = unlinkSymbol(source)
+		table[source.category] = map
+		return linkOwned(table)[source.category]!
 	}
 
 	function unlinkSymbolMap(map: SymbolMap): UnlinkedSymbolMap {
-		return Object.fromEntries(
-			Object.entries(map).map(([key, symbol]) => [key, unlinkSymbol(symbol)]),
-		)
-	}
-
-	function linkOwned(table: UnlinkedSymbolTable): GlobalSymbolTable {
-		const ans = table as GlobalSymbolTable
-		const linkSymbol = (
-			symbol: Symbol,
-			parentMap: SymbolMap,
-			parentSymbol: Symbol | undefined,
-			category: string,
-			path: string[],
-		) => {
-			symbol.category = category
-			symbol.identifier = path[path.length - 1]
-			symbol.path = path
-			symbol.parentMap = parentMap
-			if (parentSymbol) {
-				symbol.parentSymbol = parentSymbol
-			}
-			for (const key of SymbolGlobalScopeTypes) {
-				const scope = symbol.scopes?.[key]
-				if (scope?.length) {
-					const usages = scope[0].usages ?? {}
-					for (const isotope of scope) {
-						isotope.usages = usages
-					}
-				}
-			}
-			if (symbol.members) {
-				linkSymbolMap(symbol.members, symbol, category, path)
-			}
+		const result: UnlinkedSymbolMap = Object.create(null)
+		for (const [key, symbol] of Object.entries(map)) {
+			result[key] = unlinkSymbol(symbol)
 		}
-
-		const linkSymbolMap = (
-			map: SymbolMap,
-			parentSymbol: Symbol | undefined,
-			category: string,
-			path: string[],
-		) => {
-			for (const [identifier, childSymbol] of Object.entries(map)) {
-				linkSymbol(childSymbol, map, parentSymbol, category, [...path, identifier])
-			}
-		}
-
-		for (const [category, map] of Object.entries(ans)) {
-			linkSymbolMap(map!, undefined, category, [])
-		}
-
-		return ans
+		return result
 	}
 
 	/**
 	 * The passed-in parameter `table` won't be mutated.
 	 *
 	 * @returns A copied table without parent links.
-	 * All Public/Internal isotopes share the same usage objects, so this also makes
-	 * sure that the usage object are only present on the first isotope.
 	 */
 	export function unlink(table: GlobalSymbolTable): UnlinkedSymbolTable {
-		const entries: [string, UnlinkedSymbolMap][] = []
+		const result: UnlinkedSymbolTable = Object.create(null)
 		for (const [category, map] of Object.entries(table)) {
 			if (map) {
-				entries.push([category, unlinkSymbolMap(map)])
+				result[category] = unlinkSymbolMap(map)
 			}
 		}
-		return Object.fromEntries(entries)
+		return result
 	}
 
 	/**
@@ -981,4 +854,12 @@ export namespace SymbolTable {
 	export function deserialize(json: string): GlobalSymbolTable {
 		return link(JSON.parse(json, bigintJsonLosslessReviver))
 	}
+}
+
+export function importedId(
+	checksum: string,
+	identifier: string | undefined,
+	visibility: SymbolVisibility,
+): string {
+	return JSON.stringify([checksum, identifier, visibility])
 }

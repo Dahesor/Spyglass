@@ -1,20 +1,21 @@
 import { describe, it } from 'node:test'
 import {
 	type GlobalSymbolTable,
+	type SymbolAddition,
 	SymbolImport,
-	SymbolIsotopeProvider as Provider,
-	SymbolIsotopeScope as Scope,
 	SymbolService,
+	SymbolSource as Provider,
 	SymbolStorage,
 	SymbolTable,
 	SymbolUtil,
+	SymbolVisibility as Scope,
 } from '../../lib/index.js'
 
 const definition = 'file:///src/def.mcfunction'
 const consumer = 'file:///src/use.mcfunction'
 const outside = 'file:///other/use.mcfunction'
 
-function create(table: GlobalSymbolTable = {}) {
+function create(table?: GlobalSymbolTable) {
 	return new SymbolService(new SymbolStorage(table))
 }
 
@@ -30,11 +31,10 @@ function define(service: SymbolService) {
 }
 
 function declarePrivateParent(service: SymbolService) {
-	return service.query(definition, 'function', 'demo:x').enterIsotope('private', {
+	return service.query(definition, 'function', 'demo:x').enterContribution('private', {
 		data: {
 			source: Provider.Explicit,
-			scope: Scope.Private,
-			visibleWithin: [{ glob: definition }],
+			access: [{ visibility: Scope.Private, visibleWithin: [{ glob: definition }] }],
 		},
 		usage: { type: 'declaration' },
 	})
@@ -57,13 +57,25 @@ describe('symbol usage ownership', () => {
 			t.assert.equal(owner.symbolView?.[type]?.length ?? 0, 0)
 			t.assert.equal(service.storage.getPaths(consumer).size, 1)
 
-			parent.enterIsotope('private', { data: { visibleWithin: [{ glob: 'file:///src/**' }] } })
+			parent.enterContribution('private', {
+				data: {
+					access: [{ visibility: Scope.Private, visibleWithin: [{ glob: 'file:///src/**' }] }],
+				},
+			})
 			t.assert.deepEqual(use.symbolView?.[type]?.map(l => l.uri), [consumer])
-			parent.enterIsotope('private', { data: { visibleWithin: [{ glob: definition }] } })
+			parent.enterContribution('private', {
+				data: {
+					access: [{ visibility: Scope.Private, visibleWithin: [{ glob: definition }] }],
+				},
+			})
 			t.assert.equal(owner.symbolView?.[type]?.length ?? 0, 0)
 			service.clear({ uri: consumer })
 			t.assert.equal(service.storage.getPaths(consumer).size, 0)
-			parent.enterIsotope('private', { data: { visibleWithin: [{ glob: 'file:///src/**' }] } })
+			parent.enterContribution('private', {
+				data: {
+					access: [{ visibility: Scope.Private, visibleWithin: [{ glob: 'file:///src/**' }] }],
+				},
+			})
 			t.assert.equal(use.symbolView?.[type]?.length ?? 0, 0)
 		})
 	}
@@ -82,7 +94,7 @@ describe('symbol usage ownership', () => {
 		define(dependency)
 		SymbolImport.mergeDependencySymbols(
 			restored,
-			SymbolTable.getDependencyExports(dependency.storage.global, 'dep'),
+			dependency.storage.getDependencyExports('dep'),
 		)
 		const child = restored.query(consumer, 'function', 'demo:x', 'child')
 		t.assert.deepEqual(child.symbolView?.reference?.map(l => l.uri), [consumer])
@@ -103,45 +115,42 @@ describe('symbol usage ownership', () => {
 			const service = create()
 			const command = service.query(consumer, 'function', 'demo:x').enter({ usage })
 			const other = service.query(outside, 'function', 'demo:x')
-			t.assert.equal(other.symbol?.scopes?.public?.[0].source, Provider.Implicit)
-			service.query(definition, 'function', 'demo:x').enterIsotope('private', {
+			t.assert.equal(other.symbol?.contributions?.length, 0)
+			service.query(definition, 'function', 'demo:x').enterContribution('private', {
 				data: {
 					source: Provider.Explicit,
-					scope: Scope.Private,
-					visibleWithin: [{ glob: consumer }],
+					access: [{ visibility: Scope.Private, visibleWithin: [{ glob: consumer }] }],
 				},
 				usage: { type: 'declaration' },
 			})
 			t.assert.equal(other.symbolView, undefined)
 			t.assert.equal(command.symbolView?.[usage.type]?.length, 1)
 			service.clear({ uri: definition })
-			t.assert.equal(other.symbol?.scopes?.public?.[0].source, Provider.Implicit)
+			t.assert.equal(other.symbol?.contributions?.length, 0)
 			t.assert.deepEqual(other.symbolView?.[usage.type]?.map(l => l.uri), [consumer])
 		})
 	}
 	it('keeps an implementation bound to its named provider when a private declaration appears', t => {
 		const service = create()
 		const query = service.query(consumer, 'function', 'demo:x')
-		query.enterIsotope('public', {
-			data: { source: Provider.Regular, scope: Scope.Public },
+		query.enterContribution('public', {
+			data: { source: Provider.Regular, access: [{ visibility: Scope.Public }] },
 			usage: { type: 'implementation' },
 		})
 		query.enter({ usage: { type: 'implementation' } })
-		service.query(definition, 'function', 'demo:x').enterIsotope('private', {
+		const [named, contextual] = query.symbolView!.implementation!
+		service.query(definition, 'function', 'demo:x').enterContribution('private', {
 			data: {
 				source: Provider.Explicit,
-				scope: Scope.Private,
-				visibleWithin: [{ glob: consumer }],
+				access: [{ visibility: Scope.Private, visibleWithin: [{ glob: consumer }] }],
 			},
 			usage: { type: 'declaration' },
 		})
 		const other = service.query(outside, 'function', 'demo:x')
-		t.assert.deepEqual(other.symbolView?.implementation?.map(l => l.isotopeIdentifier), [
-			'public',
-		])
-		t.assert.deepEqual(query.symbolView?.implementation?.map(l => l.isotopeIdentifier), [
-			undefined,
-		])
+		t.assert.equal(other.symbolView?.implementation?.length, 1)
+		t.assert.equal(other.symbolView?.implementation?.[0], named)
+		t.assert.equal(query.symbolView?.implementation?.length, 1)
+		t.assert.equal(query.symbolView?.implementation?.[0], contextual)
 		service.clear({ uri: definition })
 		t.assert.equal(query.symbolView?.implementation?.length, 2)
 	})
@@ -157,9 +166,10 @@ describe('symbol usage ownership', () => {
 		define(dependency)
 		SymbolImport.mergeDependencySymbols(
 			service,
-			SymbolTable.getDependencyExports(dependency.storage.global, 'dep'),
+			dependency.storage.getDependencyExports('dep'),
 		)
-		t.assert.equal(query.symbol?.scopes?.public?.[0].source, Provider.Regular)
+		t.assert.equal(query.symbol?.contributions?.[0].source, Provider.Regular)
+		t.assert.equal(query.symbolView?.desc, undefined)
 		t.assert.equal(query.symbolView?.implementation?.length, 1)
 	})
 
@@ -220,15 +230,14 @@ describe('symbol usage ownership', () => {
 	it('does not export a reference or expose an inaccessible file through it', t => {
 		const source = create()
 		reference(source, outside)
-		const table = SymbolTable.getDependencyExports(source.storage.global, 'dep')
+		const table = source.storage.getDependencyExports('dep')
 		t.assert.equal(table.function?.['demo:x'], undefined)
 		const service = create()
 		reference(service, outside)
-		service.query(definition, 'function', 'demo:x').enterIsotope('private', {
+		service.query(definition, 'function', 'demo:x').enterContribution('private', {
 			data: {
 				source: Provider.Regular,
-				scope: Scope.Private,
-				visibleWithin: [{ glob: definition }],
+				access: [{ visibility: Scope.Private, visibleWithin: [{ glob: definition }] }],
 			},
 			usage: { type: 'definition', fromFile: true },
 		})
@@ -253,7 +262,7 @@ describe('symbol usage ownership', () => {
 		const service = create()
 		SymbolImport.mergeDependencySymbols(
 			service,
-			SymbolTable.getDependencyExports(source.storage.global, 'first'),
+			source.storage.getDependencyExports('first'),
 		)
 		const raw = reference(service).symbol!
 		SymbolImport.removeDependencySymbols(service, 'first')
@@ -262,13 +271,15 @@ describe('symbol usage ownership', () => {
 		t.assert.equal(service.viewFromContext(raw, consumer)?.desc, undefined)
 		SymbolImport.mergeDependencySymbols(
 			service,
-			SymbolTable.getDependencyExports(source.storage.global, 'second'),
+			source.storage.getDependencyExports('second'),
 		)
 		const view = service.viewFromContext(raw, consumer)
-		t.assert.equal(view?.definition?.[0].importedFrom, 'second')
+		t.assert.equal(view?.definition?.[0].uri, definition)
 		t.assert.equal(view?.reference?.length, 1)
-		t.assert.equal(view?.reference?.[0].importedFrom, undefined)
 		t.assert.equal(view?.reference?.[0].uri, consumer)
+		SymbolImport.removeDependencySymbols(service, 'second')
+		t.assert.equal(service.viewFromContext(raw, consumer)?.definition, undefined)
+		t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.[0], view?.reference?.[0])
 	})
 
 	it('moves references between visible scopes without duplicating their index entries', t => {
@@ -277,11 +288,10 @@ describe('symbol usage ownership', () => {
 		const raw = reference(service).symbol!
 		reference(service, outside)
 		const doc = 'file:///src/doc.mcfunction'
-		service.query(doc, 'function', 'demo:x').enterIsotope('private', {
+		service.query(doc, 'function', 'demo:x').enterContribution('private', {
 			data: {
 				source: Provider.Explicit,
-				scope: Scope.Private,
-				visibleWithin: [{ glob: 'file:///src/**' }],
+				access: [{ visibility: Scope.Private, visibleWithin: [{ glob: 'file:///src/**' }] }],
 			},
 			usage: { type: 'declaration' },
 		})
@@ -303,15 +313,18 @@ describe('symbol usage ownership', () => {
 			const source = create()
 			const metadata = {
 				source: Provider.Regular,
-				scope,
-				visibleWithin: [{ glob: 'file:///src/**' }],
-			}
-			source.query(definition, 'function', 'demo:x').enterIsotope('source', {
+				access: [
+					scope === Scope.Protected
+						? { visibility: scope, visibleWithin: [{ glob: 'file:///src/**' }] }
+						: { visibility: scope },
+				],
+			} satisfies SymbolAddition['data']
+			source.query(definition, 'function', 'demo:x').enterContribution('source', {
 				data: { ...metadata, desc: 'Original' },
 				usage: { type: 'definition' },
 			})
 			reference(source, definition)
-			const table = SymbolTable.getDependencyExports(source.storage.global, 'dep')
+			const table = source.storage.getDependencyExports('dep')
 			const before = SymbolTable.serialize(table)
 			const service = create()
 			const raw = reference(service).symbol!
@@ -323,13 +336,13 @@ describe('symbol usage ownership', () => {
 				t.assert.equal(view?.reference?.length, 2)
 			}
 			const updated = create()
-			updated.query(definition, 'function', 'demo:x').enterIsotope('source', {
+			updated.query(definition, 'function', 'demo:x').enterContribution('source', {
 				data: metadata,
 				usage: { type: 'definition' },
 			})
 			SymbolImport.mergeDependencySymbols(
 				service,
-				SymbolTable.getDependencyExports(updated.storage.global, 'dep'),
+				updated.storage.getDependencyExports('dep'),
 			)
 			t.assert.equal(service.viewFromContext(raw, consumer)?.desc, undefined)
 			t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.length, 1)

@@ -1,55 +1,67 @@
 exports[`SymbolUtil > clear() > Should clear all 1`] = `
 CATEGORY mcdoc
 + SYMBOL ShouldBeKept1 {mcdoc}
-+ + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL ShouldBeKept1.ShouldBeRemoved1 {mcdoc}
-+ + + + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + ------------
 + + + SYMBOL ShouldBeKept1.ShouldBeKept2 {mcdoc}
-+ + + + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"regular"},{"uri":"spyglassmc://another_test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://another_test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}},{"identifier":"[1,\\"spyglassmc://another_test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://another_test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"},{"uri":"spyglassmc://another_test_file","contributionId":"[1,\\"spyglassmc://another_test_file\\",null]"}]}
 + ------------
 + SYMBOL ShouldBeKept3 {mcdoc}
-+ + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://another_test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://another_test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://another_test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://another_test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://another_test_file","contributionId":"[1,\\"spyglassmc://another_test_file\\",null]"}]}
 + + members:
 + + + SYMBOL ShouldBeKept3.ShouldBeKept4 {mcdoc}
-+ + + + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://another_test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://another_test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://another_test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://another_test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://another_test_file","contributionId":"[1,\\"spyglassmc://another_test_file\\",null]"}]}
 + + + ------------
 + + + SYMBOL ShouldBeKept3.ShouldBeKept5 {mcdoc}
-+ + + + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://another_test_file","isotopeIdentifier":"regular"},{"uri":"spyglassmc://test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://another_test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://another_test_file"}},{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://another_test_file","contributionId":"[1,\\"spyglassmc://another_test_file\\",null]"},{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + ------------
 + + + SYMBOL ShouldBeKept3.ShouldBeRemoved3 {mcdoc}
-+ + + + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > clear() > Should clear all 2`] = `
 CATEGORY mcdoc
 + SYMBOL ShouldBeKept1 {mcdoc}
-+ + scopes: {"public":[]}
 + + members:
 + + + SYMBOL ShouldBeKept1.ShouldBeKept2 {mcdoc}
-+ + + + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://another_test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://another_test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://another_test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://another_test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://another_test_file","contributionId":"[1,\\"spyglassmc://another_test_file\\",null]"}]}
 + ------------
 + SYMBOL ShouldBeKept3 {mcdoc}
-+ + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://another_test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://another_test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://another_test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://another_test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://another_test_file","contributionId":"[1,\\"spyglassmc://another_test_file\\",null]"}]}
 + + members:
 + + + SYMBOL ShouldBeKept3.ShouldBeKept4 {mcdoc}
-+ + + + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://another_test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://another_test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://another_test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://another_test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://another_test_file","contributionId":"[1,\\"spyglassmc://another_test_file\\",null]"}]}
 + + + ------------
 + + + SYMBOL ShouldBeKept3.ShouldBeKept5 {mcdoc}
-+ + + + scopes: {"public":[{"identifier":"regular","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://another_test_file","isotopeIdentifier":"regular"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://another_test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://another_test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://another_test_file","contributionId":"[1,\\"spyglassmc://another_test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > contributeAs > Should execute correctly 1`] = `
 CATEGORY test
 + SYMBOL Bound {test}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",\\"uri_binder\\"]","source":3,"scope":3,"usages":{"reference":[{"uri":"spyglassmc://test_file","contributor":"uri_binder","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",\\"uri_binder\\"]"}]},"origin":{"uri":"spyglassmc://test_file","contributor":"uri_binder"},"desc":"This symbol is URI bound."}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",\\"uri_binder\\"]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file","contributor":"uri_binder"},"desc":"This symbol is URI bound."}]
++ + usages: {"reference":[{"uri":"spyglassmc://test_file","contributor":"uri_binder","contributionId":"[1,\\"spyglassmc://test_file\\",\\"uri_binder\\"]"}]}
 `;
 
 exports[`SymbolUtil > lookup() > Should return correctly for “Foo.Bar.Qux.Xer” 1`] = `
 parentSymbol:
 + SYMBOL Foo.Bar.Qux {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 parentMap:
 undefined
 symbol:
@@ -59,28 +71,35 @@ undefined
 exports[`SymbolUtil > lookup() > Should return correctly for “Foo.Bar.Qux” 1`] = `
 parentSymbol:
 + SYMBOL Foo.Bar {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 parentMap:
 + SYMBOL Foo.Bar.Qux {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 + SYMBOL Foo.Bar.Qux {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > lookup() > Should return correctly for “Foo.Bar.Unknown” 1`] = `
 parentSymbol:
 + SYMBOL Foo.Bar {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 parentMap:
 + SYMBOL Foo.Bar.Qux {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 undefined
 `;
@@ -88,25 +107,32 @@ undefined
 exports[`SymbolUtil > lookup() > Should return correctly for “Foo.Bar” 1`] = `
 parentSymbol:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 parentMap:
 + SYMBOL Foo.Bar {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 + SYMBOL Foo.Bar {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > lookup() > Should return correctly for “Foo.Baz.Xer” 1`] = `
@@ -121,19 +147,24 @@ undefined
 exports[`SymbolUtil > lookup() > Should return correctly for “Foo.Baz” 1`] = `
 parentSymbol:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 parentMap:
 + SYMBOL Foo.Bar {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 undefined
 `;
@@ -141,19 +172,24 @@ undefined
 exports[`SymbolUtil > lookup() > Should return correctly for “Foo.Unknown” 1`] = `
 parentSymbol:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 parentMap:
 + SYMBOL Foo.Bar {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 undefined
 `;
@@ -163,22 +199,28 @@ parentSymbol:
 undefined
 parentMap:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > lookup() > Should return correctly for “Unknown” 1`] = `
@@ -186,13 +228,16 @@ parentSymbol:
 undefined
 parentMap:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 undefined
 `;
@@ -202,13 +247,16 @@ parentSymbol:
 undefined
 parentMap:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 undefined
 `;
@@ -218,22 +266,28 @@ parentSymbol:
 undefined
 parentMap:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 symbol:
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Qux.Xer” 1`] = `
@@ -242,44 +296,52 @@ undefined
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Qux.Xer” 2`] = `
 SYMBOL Foo.Bar.Qux.Xer {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Qux.Xer” 3`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + + + members:
 + + + + + + + SYMBOL Foo.Bar.Qux.Xer {advancement}
-+ + + + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ + + + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Qux” 1`] = `
 SYMBOL Foo.Bar.Qux {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Qux” 2`] = `
 SYMBOL Foo.Bar.Qux {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
++ usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Qux” 3`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Unknown” 1`] = `
@@ -288,50 +350,60 @@ undefined
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Unknown” 2`] = `
 SYMBOL Foo.Bar.Unknown {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar.Unknown” 3`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + + ------------
 + + + + + SYMBOL Foo.Bar.Unknown {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar” 1`] = `
 SYMBOL Foo.Bar {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + members:
 + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar” 2`] = `
 SYMBOL Foo.Bar {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
++ usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + members:
 + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Bar” 3`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Baz.Xer” 1`] = `
@@ -349,13 +421,16 @@ undefined
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Baz.Xer” 4`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Baz” 1`] = `
@@ -364,22 +439,25 @@ undefined
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Baz” 2`] = `
 SYMBOL Foo.Baz {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Baz” 3`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + ------------
 + + + SYMBOL Foo.Baz {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Unknown” 1`] = `
@@ -388,56 +466,68 @@ undefined
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Unknown” 2`] = `
 SYMBOL Foo.Unknown {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo.Unknown” 3`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + ------------
 + + + SYMBOL Foo.Unknown {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo” 1`] = `
 SYMBOL Foo {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + members:
 + + SYMBOL Foo.Bar {advancement}
-+ + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + members:
 + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo” 2`] = `
 SYMBOL Foo {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
++ usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + members:
 + + SYMBOL Foo.Bar {advancement}
-+ + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + members:
 + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Foo” 3`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Unknown” 1`] = `
@@ -446,20 +536,23 @@ undefined
 
 exports[`SymbolUtil > query() > Should return correctly for “Unknown” 2`] = `
 SYMBOL Unknown {advancement}
-+ scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;
 
 exports[`SymbolUtil > query() > Should return correctly for “Unknown” 3`] = `
 CATEGORY advancement
 + SYMBOL Foo {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + members:
 + + + SYMBOL Foo.Bar {advancement}
-+ + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + + + + members:
 + + + + + SYMBOL Foo.Bar.Qux {advancement}
-+ + + + + + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{"definition":[{"uri":"spyglassmc://test_file","isotopeIdentifier":"[3,\\"spyglassmc://test_file\\",null]"}]},"origin":{"uri":"spyglassmc://test_file"}}]}
++ + + + + + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"}}]
++ + + + + + usages: {"definition":[{"uri":"spyglassmc://test_file","contributionId":"[1,\\"spyglassmc://test_file\\",null]"}]}
 + ------------
 + SYMBOL Unknown {advancement}
-+ + scopes: {"public":[{"identifier":"[3,\\"spyglassmc://test_file\\",null]","source":3,"scope":3,"usages":{},"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]}
++ + contributions: [{"identifier":"[1,\\"spyglassmc://test_file\\",null]","source":1,"access":[{"visibility":3}],"origin":{"uri":"spyglassmc://test_file"},"desc":"Entered."}]
 `;

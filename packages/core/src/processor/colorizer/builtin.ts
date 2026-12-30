@@ -19,12 +19,7 @@ import type {
 } from '../../node/index.js'
 import type { ColorizerContext, MetaRegistry } from '../../service/index.js'
 import { Range } from '../../source/index.js'
-import {
-	Isotope,
-	LocalSymbol,
-	type Symbol,
-	SymbolRestrictedScopeTypes,
-} from '../../symbol/index.js'
+import type { Symbol } from '../../symbol/index.js'
 import { traversePreOrder } from '../util.js'
 import type { Colorizer, ColorTokenType } from './Colorizer.js'
 import { ColorToken } from './Colorizer.js'
@@ -72,25 +67,15 @@ export const number: Colorizer = (node) => {
 
 function isDeprecated(node: DeepReadonly<AstNode>, ctx: ColorizerContext): boolean {
 	const symbol = node.symbol as Symbol | undefined
-	if (!symbol || !ctx.symbols.areAncestorsVisible(symbol, ctx.doc.uri)) {
+
+	if (!symbol) {
 		return false
-	}
-	if (LocalSymbol.is(symbol)) {
-		return symbol.deprecated === true
-	}
-	if (!SymbolRestrictedScopeTypes.some(key => symbol.scopes?.[key]?.length)) {
-		return Isotope.selectIsotope(symbol, ctx.doc.uri, ctx.symbols.storage.resolveResourceLocation)
-			?.deprecated === true
 	}
 	const cached = ctx.symbolDeprecations?.get(symbol)
 	if (cached !== undefined) {
 		return cached
 	}
-	const deprecated = Isotope.selectIsotope(
-		symbol,
-		ctx.doc.uri,
-		ctx.symbols.storage.resolveResourceLocation,
-	)?.deprecated === true
+	const deprecated = ctx.symbols.resolve(symbol, ctx.doc.uri)?.deprecated === true
 	;(ctx.symbolDeprecations ??= new WeakMap()).set(symbol, deprecated)
 	return deprecated
 }

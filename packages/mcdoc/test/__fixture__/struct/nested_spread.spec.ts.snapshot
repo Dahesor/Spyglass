@@ -3,223 +3,230 @@ exports[`mcdoc __fixture__ > struct/nested spread 1`] = `
   "global": {
     "mcdoc": {
       "::test": {
-        "subcategory": "module",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "nextAnonymousIndex": 1
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 0,
-                      "end": 0
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 0
-                      }
-                    },
-                    "contributor": "uri_binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"uri_binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
               }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "uri_binder"
+            },
+            "data": {
+              "nextAnonymousIndex": 1
+            }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 0,
+                "end": 0
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 0
+                }
+              },
+              "contributor": "uri_binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"uri_binder\\"]"
             }
           ]
-        }
+        },
+        "subcategory": "module"
       },
       "::test::NestedSpread": {
-        "subcategory": "struct",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "typeDef": {
-                  "kind": "struct",
-                  "fields": [
-                    {
-                      "kind": "spread",
-                      "attributes": [
-                        {
-                          "name": "since",
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "binder"
+            },
+            "data": {
+              "typeDef": {
+                "kind": "struct",
+                "fields": [
+                  {
+                    "kind": "spread",
+                    "attributes": [
+                      {
+                        "name": "since",
+                        "value": {
+                          "kind": "literal",
                           "value": {
-                            "kind": "literal",
-                            "value": {
-                              "kind": "double",
-                              "value": 1.17
-                            }
+                            "kind": "double",
+                            "value": 1.17
+                          }
+                        }
+                      }
+                    ],
+                    "type": {
+                      "kind": "struct",
+                      "fields": [
+                        {
+                          "kind": "spread",
+                          "type": {
+                            "kind": "dispatcher",
+                            "parallelIndices": [
+                              {
+                                "kind": "dynamic",
+                                "accessor": [
+                                  {
+                                    "keyword": "parent"
+                                  },
+                                  "type"
+                                ]
+                              }
+                            ],
+                            "registry": "minecraft:carver_config"
                           }
                         }
                       ],
-                      "type": {
-                        "kind": "struct",
-                        "fields": [
-                          {
-                            "kind": "spread",
-                            "type": {
-                              "kind": "dispatcher",
-                              "parallelIndices": [
-                                {
-                                  "kind": "dynamic",
-                                  "accessor": [
-                                    {
-                                      "keyword": "parent"
-                                    },
-                                    "type"
-                                  ]
-                                }
-                              ],
-                              "registry": "minecraft:carver_config"
-                            }
-                          }
-                        ],
-                        "attributes": [
-                          {
-                            "name": "expandable"
-                          }
-                        ]
-                      }
+                      "attributes": [
+                        {
+                          "name": "expandable"
+                        }
+                      ]
                     }
-                  ]
-                }
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 7,
-                      "end": 19
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 7
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 19
-                      }
-                    },
-                    "fullRange": {
-                      "start": 0,
-                      "end": 115
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 5,
-                        "character": 1
-                      }
-                    },
-                    "contributor": "binder",
-                    "isotopeIdentifier": "regular"
                   }
                 ]
               }
             }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 7,
+                "end": 19
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 7
+                },
+                "end": {
+                  "line": 0,
+                  "character": 19
+                }
+              },
+              "fullRange": {
+                "start": 0,
+                "end": 115
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 5,
+                  "character": 1
+                }
+              },
+              "contributor": "binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]"
+            }
           ]
-        }
+        },
+        "subcategory": "struct"
       },
       "::test::<anonymous 0>": {
-        "subcategory": "struct",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "typeDef": {
-                  "kind": "struct",
-                  "fields": [
-                    {
-                      "kind": "spread",
-                      "type": {
-                        "kind": "dispatcher",
-                        "parallelIndices": [
-                          {
-                            "kind": "dynamic",
-                            "accessor": [
-                              {
-                                "keyword": "parent"
-                              },
-                              "type"
-                            ]
-                          }
-                        ],
-                        "registry": "minecraft:carver_config"
-                      }
-                    }
-                  ],
-                  "attributes": [
-                    {
-                      "name": "expandable"
-                    }
-                  ]
-                }
-              },
-              "usages": {
-                "definition": [
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "binder"
+            },
+            "data": {
+              "typeDef": {
+                "kind": "struct",
+                "fields": [
                   {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 55,
-                      "end": 61
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 2,
-                        "character": 18
-                      },
-                      "end": {
-                        "line": 2,
-                        "character": 24
-                      }
-                    },
-                    "contributor": "binder",
-                    "isotopeIdentifier": "regular"
+                    "kind": "spread",
+                    "type": {
+                      "kind": "dispatcher",
+                      "parallelIndices": [
+                        {
+                          "kind": "dynamic",
+                          "accessor": [
+                            {
+                              "keyword": "parent"
+                            },
+                            "type"
+                          ]
+                        }
+                      ],
+                      "registry": "minecraft:carver_config"
+                    }
+                  }
+                ],
+                "attributes": [
+                  {
+                    "name": "expandable"
                   }
                 ]
               }
             }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 55,
+                "end": 61
+              },
+              "posRange": {
+                "start": {
+                  "line": 2,
+                  "character": 18
+                },
+                "end": {
+                  "line": 2,
+                  "character": 24
+                }
+              },
+              "contributor": "binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]"
+            }
           ]
-        }
+        },
+        "subcategory": "struct"
       }
     },
     "mcdoc/dispatcher": {
       "minecraft:carver_config": {
-        "unresolved": {
+        "contributions": [],
+        "usages": {
           "reference": [
             {
               "uri": "file:///test.mcdoc",

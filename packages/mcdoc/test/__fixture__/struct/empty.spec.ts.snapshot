@@ -3,105 +3,109 @@ exports[`mcdoc __fixture__ > struct/empty 1`] = `
   "global": {
     "mcdoc": {
       "::test": {
-        "subcategory": "module",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "nextAnonymousIndex": 0
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 0,
-                      "end": 0
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 0
-                      }
-                    },
-                    "contributor": "uri_binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"uri_binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
               }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "uri_binder"
+            },
+            "data": {
+              "nextAnonymousIndex": 0
             }
-          ]
-        }
-      },
-      "::test::Empty": {
-        "subcategory": "struct",
-        "scopes": {
-          "public": [
+          }
+        ],
+        "usages": {
+          "definition": [
             {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 0,
+                "end": 0
               },
-              "data": {
-                "typeDef": {
-                  "kind": "struct",
-                  "fields": []
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 0
                 }
               },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 7,
-                      "end": 12
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 7
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 12
-                      }
-                    },
-                    "fullRange": {
-                      "start": 0,
-                      "end": 15
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 15
-                      }
-                    },
-                    "contributor": "binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
-              }
+              "contributor": "uri_binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"uri_binder\\"]"
             }
           ]
-        }
+        },
+        "subcategory": "module"
+      },
+      "::test::Empty": {
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "binder"
+            },
+            "data": {
+              "typeDef": {
+                "kind": "struct",
+                "fields": []
+              }
+            }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 7,
+                "end": 12
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 7
+                },
+                "end": {
+                  "line": 0,
+                  "character": 12
+                }
+              },
+              "fullRange": {
+                "start": 0,
+                "end": 15
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 15
+                }
+              },
+              "contributor": "binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]"
+            }
+          ]
+        },
+        "subcategory": "struct"
       }
     }
   },

@@ -3,116 +3,121 @@ exports[`mcdoc __fixture__ > dispatcher/undeclared 1`] = `
   "global": {
     "mcdoc": {
       "::test": {
-        "subcategory": "module",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "nextAnonymousIndex": 0
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 0,
-                      "end": 0
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 0
-                      }
-                    },
-                    "contributor": "uri_binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"uri_binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
               }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "uri_binder"
+            },
+            "data": {
+              "nextAnonymousIndex": 0
             }
-          ]
-        }
-      },
-      "::test::Test": {
-        "subcategory": "type_alias",
-        "scopes": {
-          "public": [
+          }
+        ],
+        "usages": {
+          "definition": [
             {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///test.mcdoc",
-                "contributor": "binder"
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 0,
+                "end": 0
               },
-              "data": {
-                "typeDef": {
-                  "kind": "dispatcher",
-                  "parallelIndices": [
-                    {
-                      "kind": "static",
-                      "value": "%fallback"
-                    }
-                  ],
-                  "registry": "spyglassmc:unknown"
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 0
                 }
               },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///test.mcdoc",
-                    "range": {
-                      "start": 5,
-                      "end": 9
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 5
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 9
-                      }
-                    },
-                    "fullRange": {
-                      "start": 0,
-                      "end": 41
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 41
-                      }
-                    },
-                    "contributor": "binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
-              }
+              "contributor": "uri_binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"uri_binder\\"]"
             }
           ]
-        }
+        },
+        "subcategory": "module"
+      },
+      "::test::Test": {
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///test.mcdoc",
+              "contributor": "binder"
+            },
+            "data": {
+              "typeDef": {
+                "kind": "dispatcher",
+                "parallelIndices": [
+                  {
+                    "kind": "static",
+                    "value": "%fallback"
+                  }
+                ],
+                "registry": "spyglassmc:unknown"
+              }
+            }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///test.mcdoc",
+              "range": {
+                "start": 5,
+                "end": 9
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 5
+                },
+                "end": {
+                  "line": 0,
+                  "character": 9
+                }
+              },
+              "fullRange": {
+                "start": 0,
+                "end": 41
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 41
+                }
+              },
+              "contributor": "binder",
+              "contributionId": "[1,\\"file:///test.mcdoc\\",\\"binder\\"]"
+            }
+          ]
+        },
+        "subcategory": "type_alias"
       }
     },
     "mcdoc/dispatcher": {
       "spyglassmc:unknown": {
-        "unresolved": {
+        "contributions": [],
+        "usages": {
           "reference": [
             {
               "uri": "file:///test.mcdoc",
@@ -150,7 +155,8 @@ exports[`mcdoc __fixture__ > dispatcher/undeclared 1`] = `
         },
         "members": {
           "%fallback": {
-            "unresolved": {
+            "contributions": [],
+            "usages": {
               "reference": [
                 {
                   "uri": "file:///test.mcdoc",

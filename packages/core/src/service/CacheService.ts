@@ -17,7 +17,7 @@ import type { Project } from './Project.js'
  * The format version of the cache. Should be increased when any changes that
  * could invalidate the cache are introduced to the Spyglass codebase.
  */
-export const LatestCacheVersion = 8
+export const LatestCacheVersion = 10
 
 /**
  * Checksums of cached files or roots.
@@ -142,7 +142,7 @@ export class CacheService {
 	}
 
 	async load(): Promise<LoadResult> {
-		const ans: LoadResult = { symbols: {} }
+		const ans: LoadResult = { symbols: SymbolTable.create() }
 		if (!this.project.config.env.enableSymbolCache || this.project.projectRoots.length === 0) {
 			return ans
 		}
@@ -301,6 +301,6 @@ export class CacheService {
 		this.checksums = Checksums.create()
 		this.imports = []
 		this.errors = {}
-		return { symbols: {} }
+		return { symbols: SymbolTable.create() }
 	}
 }

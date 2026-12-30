@@ -1,6 +1,6 @@
 import * as core from '@spyglassmc/core'
 import { localeQuote, localize } from '@spyglassmc/locales'
-import type { DocAccess, DocDirectiveNode, DocNode } from '../node/doc.js'
+import type { DocDirectiveNode, DocNode } from '../node/doc.js'
 import {
 	type DocDirectiveReturn,
 	type DocTargets,
@@ -15,53 +15,23 @@ export function declareDocSymbol(
 	identifier: string,
 	ctx: core.BinderContext,
 ): core.SymbolQuery {
-	const usage: core.SymbolAdditionUsage = {
-		type: 'declaration',
-		node: field,
-	}
-	const policies = node.access ?? [{ visibility: core.SymbolIsotopeScope.Public }]
-	const local = policies[0]?.visibility === 'local'
-	const query = local
-		? core.LocalSymbol.queryInsideScope(
+	const [first, ...rest] = node.access ?? defaultAccess
+	const data = { desc: node.description ?? '', deprecated: node.deprecated, data: node.symbolData }
+	if (first.visibility === 'local') {
+		return core.LocalSymbol.queryInsideScope(
 			ctx.symbols,
 			{ doc: ctx.doc, node: field },
 			core.LocalSymbolVisibility.File,
 			category,
 			identifier,
-		)
-		: ctx.symbols.query(ctx.doc, category, identifier)
-	if (local) {
-		return query.enter({
-			data: { desc: node.description ?? '', deprecated: node.deprecated, data: node.symbolData },
-			usage,
-		})
+		).enter({ data, usage: { type: 'declaration', node: field } })
 	}
-	for (const access of policies) {
-		if (access.visibility === 'local') {
-			continue
-		}
-		query.enterIsotope(`doc:${ctx.doc.uri}:${node.range.start}:${access.visibility}`, {
-			data: {
-				scope: access.visibility ?? core.SymbolIsotopeScope.Public,
-				...(
-					access.visibility === core.SymbolIsotopeScope.Private
-						|| access.visibility === core.SymbolIsotopeScope.Protected
-						? { visibleWithin: access.visibleWithin }
-						: {}
-				),
-				source: core.SymbolIsotopeProvider.Explicit,
-				...(
-					access.overrideLevel !== undefined ? { overrideLevel: access.overrideLevel } : {}
-				),
-				origin: { uri: ctx.doc.uri, contributor: 'binder' },
-				data: node.symbolData,
-				desc: node.description ?? '',
-				deprecated: node.deprecated,
-			},
-			usage,
-		})
-	}
-	return query
+	return ctx.symbols.query(ctx.doc, category, identifier).declare({
+		node: field,
+		access: [first, ...rest],
+		overrideLevel: node.overrideLevel,
+		...data,
+	})
 }
 
 export const bindDoc = core.AsyncBinder.create<DocNode>(async (node, ctx) => {
@@ -74,6 +44,7 @@ export const bindDoc = core.AsyncBinder.create<DocNode>(async (node, ctx) => {
 	}
 	// Resolve the access policy before binding the target.
 	node.access = undefined
+	node.overrideLevel = undefined
 	node.deprecated = undefined
 	node.symbolData = undefined
 	node.access = resolveDocAccess(node, ctx)
@@ -101,15 +72,14 @@ export const bindDoc = core.AsyncBinder.create<DocNode>(async (node, ctx) => {
 	docTarget.binder(node, ctx)
 })
 
-const defaultAccess: DocAccess[] = [{ visibility: core.SymbolIsotopeScope.Public }]
+const defaultAccess: core.SymbolAccessList = [{ visibility: core.SymbolVisibility.Public }]
 
-function resolveDocAccess(node: DocNode, ctx: core.BinderContext): DocAccess[] {
-	const { Public, Internal, Private, Protected } = core.SymbolIsotopeScope
-	const seenScopes = new Set<core.IsotopeScope | 'local'>()
-	const privateRules = new Map<string, core.IsotopeVisibility>()
-	const protectedRules = new Map<string, core.IsotopeVisibility>()
+function resolveDocAccess(node: DocNode, ctx: core.BinderContext): NonNullable<DocNode['access']> {
+	const { Public, Internal, Private, Protected } = core.SymbolVisibility
+	const seenScopes = new Set<core.SymbolVisibility | 'local'>()
+	const privateRules = new Map<string, core.VisibilityRule>()
+	const protectedRules = new Map<string, core.VisibilityRule>()
 	const accessModifierSeen = new Set<string>()
-	let overrideLevel: number | undefined
 	for (const occurrence of node.docDirectives) {
 		const docDirective = getDocDirective(ctx.meta, occurrence.identifier)
 		if (
@@ -120,7 +90,9 @@ function resolveDocAccess(node: DocNode, ctx: core.BinderContext): DocAccess[] {
 		}
 		accessModifierSeen.add(docDirective.identifier)
 		const access = docDirective.modifyAccess(occurrence, node, ctx)
-		overrideLevel = access?.overrideLevel ?? overrideLevel
+		if (access?.overrideLevel !== undefined) {
+			node.overrideLevel = access.overrideLevel
+		}
 		if (access?.visibility === undefined) {
 			continue
 		}
@@ -132,33 +104,27 @@ function resolveDocAccess(node: DocNode, ctx: core.BinderContext): DocAccess[] {
 			}
 		}
 	}
-	if (seenScopes.size === 0 && overrideLevel === undefined) {
+	if (seenScopes.size === 0 || seenScopes.has(Public)) {
 		return defaultAccess
 	}
-	if (seenScopes.size === 0 || seenScopes.has(Public)) {
-		return [{ visibility: Public, overrideLevel }]
-	}
 	if (seenScopes.has(Internal)) {
-		return [{ visibility: Internal, overrideLevel }]
+		return [{ visibility: Internal }]
 	}
-	const policies: DocAccess[] = []
 	const sameRules = privateRules.size === protectedRules.size
 		&& [...privateRules.keys()].every(key => protectedRules.has(key))
-	if (seenScopes.has(Private) && !(seenScopes.has(Protected) && sameRules)) {
-		policies.push({
-			visibility: Private,
-			visibleWithin: [...privateRules.values()],
-			overrideLevel,
-		})
-	}
-	if (seenScopes.has(Protected)) {
-		policies.push({
+	const [firstPrivate, ...morePrivate] = privateRules.values()
+	const [firstProtected, ...moreProtected] = protectedRules.values()
+	const privateAccess: core.SymbolAccess | undefined = firstPrivate && !sameRules
+		? { visibility: Private, visibleWithin: [firstPrivate, ...morePrivate] }
+		: undefined
+	if (firstProtected) {
+		const protectedAccess: core.SymbolAccess = {
 			visibility: Protected,
-			visibleWithin: [...protectedRules.values()],
-			overrideLevel,
-		})
+			visibleWithin: [firstProtected, ...moreProtected],
+		}
+		return privateAccess ? [privateAccess, protectedAccess] : [protectedAccess]
 	}
-	return policies.length ? policies : [{ visibility: 'local', overrideLevel }]
+	return privateAccess ? [privateAccess] : [{ visibility: 'local' }]
 }
 
 function handleDocDirective(

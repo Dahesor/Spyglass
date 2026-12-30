@@ -3,358 +3,368 @@ exports[`mcdoc __fixture__ > use statement/use before file loaded 1`] = `
   "global": {
     "mcdoc": {
       "::client": {
-        "subcategory": "module",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///client.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "nextAnonymousIndex": 1
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///client.mcdoc",
-                    "range": {
-                      "start": 0,
-                      "end": 0
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 0
-                      }
-                    },
-                    "contributor": "uri_binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///client.mcdoc\\",\\"uri_binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
               }
+            ],
+            "origin": {
+              "uri": "file:///client.mcdoc",
+              "contributor": "uri_binder"
+            },
+            "data": {
+              "nextAnonymousIndex": 1
+            }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///client.mcdoc",
+              "range": {
+                "start": 0,
+                "end": 0
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 0
+                }
+              },
+              "contributor": "uri_binder",
+              "contributionId": "[1,\\"file:///client.mcdoc\\",\\"uri_binder\\"]"
             }
           ]
-        }
+        },
+        "subcategory": "module"
       },
       "::later": {
-        "subcategory": "module",
-        "scopes": {
-          "public": [
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///later.mcdoc\\",\\"uri_binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///later.mcdoc",
+              "contributor": "uri_binder"
+            },
+            "data": {
+              "nextAnonymousIndex": 0
+            }
+          }
+        ],
+        "usages": {
+          "definition": [
             {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///later.mcdoc",
-                "contributor": "binder"
+              "uri": "file:///later.mcdoc",
+              "range": {
+                "start": 0,
+                "end": 0
               },
-              "data": {
-                "nextAnonymousIndex": 0
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 0
+                }
               },
-              "usages": {
-                "definition": [
+              "contributor": "uri_binder",
+              "contributionId": "[1,\\"file:///later.mcdoc\\",\\"uri_binder\\"]"
+            }
+          ],
+          "reference": [
+            {
+              "uri": "file:///client.mcdoc",
+              "range": {
+                "start": 6,
+                "end": 11
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 6
+                },
+                "end": {
+                  "line": 0,
+                  "character": 11
+                }
+              },
+              "fullRange": {
+                "start": 6,
+                "end": 17
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 0,
+                  "character": 6
+                },
+                "end": {
+                  "line": 0,
+                  "character": 17
+                }
+              },
+              "contributor": "binder",
+              "skipRenaming": false
+            }
+          ]
+        },
+        "subcategory": "module"
+      },
+      "::client::<anonymous 0>": {
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///client.mcdoc\\",\\"binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///client.mcdoc",
+              "contributor": "binder"
+            },
+            "data": {
+              "typeDef": {
+                "kind": "struct",
+                "fields": [
                   {
-                    "uri": "file:///later.mcdoc",
-                    "range": {
-                      "start": 0,
-                      "end": 0
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 0
-                      }
-                    },
-                    "contributor": "uri_binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ],
-                "reference": [
-                  {
-                    "uri": "file:///client.mcdoc",
-                    "range": {
-                      "start": 6,
-                      "end": 11
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 6
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 11
-                      }
-                    },
-                    "fullRange": {
-                      "start": 6,
-                      "end": 17
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 6
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 17
-                      }
-                    },
-                    "contributor": "binder",
-                    "skipRenaming": false
+                    "kind": "pair",
+                    "key": "foo",
+                    "type": {
+                      "kind": "reference",
+                      "path": "::later::Used"
+                    }
                   }
                 ]
               }
             }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///client.mcdoc",
+              "range": {
+                "start": 18,
+                "end": 24
+              },
+              "posRange": {
+                "start": {
+                  "line": 1,
+                  "character": 0
+                },
+                "end": {
+                  "line": 1,
+                  "character": 6
+                }
+              },
+              "contributor": "binder",
+              "contributionId": "[1,\\"file:///client.mcdoc\\",\\"binder\\"]"
+            }
           ]
-        }
-      },
-      "::client::<anonymous 0>": {
+        },
         "subcategory": "struct",
         "members": {
           "foo": {
-            "scopes": {
-              "public": [
-                {
-                  "identifier": "regular",
-                  "source": 3,
-                  "scope": 3,
-                  "origin": {
-                    "uri": "file:///client.mcdoc",
-                    "contributor": "binder"
-                  },
-                  "usages": {
-                    "definition": [
-                      {
-                        "uri": "file:///client.mcdoc",
-                        "range": {
-                          "start": 27,
-                          "end": 30
-                        },
-                        "posRange": {
-                          "start": {
-                            "line": 1,
-                            "character": 9
-                          },
-                          "end": {
-                            "line": 1,
-                            "character": 12
-                          }
-                        },
-                        "fullRange": {
-                          "start": 27,
-                          "end": 37
-                        },
-                        "fullPosRange": {
-                          "start": {
-                            "line": 1,
-                            "character": 9
-                          },
-                          "end": {
-                            "line": 1,
-                            "character": 19
-                          }
-                        },
-                        "contributor": "binder",
-                        "isotopeIdentifier": "regular"
-                      }
-                    ]
+            "contributions": [
+              {
+                "identifier": "[1,\\"file:///client.mcdoc\\",\\"binder\\"]",
+                "source": 1,
+                "access": [
+                  {
+                    "visibility": 3
                   }
+                ],
+                "origin": {
+                  "uri": "file:///client.mcdoc",
+                  "contributor": "binder"
+                }
+              }
+            ],
+            "usages": {
+              "definition": [
+                {
+                  "uri": "file:///client.mcdoc",
+                  "range": {
+                    "start": 27,
+                    "end": 30
+                  },
+                  "posRange": {
+                    "start": {
+                      "line": 1,
+                      "character": 9
+                    },
+                    "end": {
+                      "line": 1,
+                      "character": 12
+                    }
+                  },
+                  "fullRange": {
+                    "start": 27,
+                    "end": 37
+                  },
+                  "fullPosRange": {
+                    "start": {
+                      "line": 1,
+                      "character": 9
+                    },
+                    "end": {
+                      "line": 1,
+                      "character": 19
+                    }
+                  },
+                  "contributor": "binder",
+                  "contributionId": "[1,\\"file:///client.mcdoc\\",\\"binder\\"]"
                 }
               ]
             }
           }
-        },
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///client.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "typeDef": {
-                  "kind": "struct",
-                  "fields": [
-                    {
-                      "kind": "pair",
-                      "key": "foo",
-                      "type": {
-                        "kind": "reference",
-                        "path": "::later::Used"
-                      }
-                    }
-                  ]
-                }
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///client.mcdoc",
-                    "range": {
-                      "start": 18,
-                      "end": 24
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 1,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 1,
-                        "character": 6
-                      }
-                    },
-                    "contributor": "binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
-              }
-            }
-          ]
         }
       },
       "::later::Used": {
-        "subcategory": "struct",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///later.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "typeDef": {
-                  "kind": "struct",
-                  "fields": []
-                }
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///later.mcdoc",
-                    "range": {
-                      "start": 7,
-                      "end": 11
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 7
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 11
-                      }
-                    },
-                    "fullRange": {
-                      "start": 0,
-                      "end": 14
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 14
-                      }
-                    },
-                    "contributor": "binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ],
-                "reference": [
-                  {
-                    "uri": "file:///client.mcdoc",
-                    "range": {
-                      "start": 13,
-                      "end": 17
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 13
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 17
-                      }
-                    },
-                    "fullRange": {
-                      "start": 6,
-                      "end": 17
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 6
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 17
-                      }
-                    },
-                    "contributor": "binder",
-                    "skipRenaming": false
-                  },
-                  {
-                    "uri": "file:///client.mcdoc",
-                    "range": {
-                      "start": 32,
-                      "end": 36
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 1,
-                        "character": 14
-                      },
-                      "end": {
-                        "line": 1,
-                        "character": 18
-                      }
-                    },
-                    "fullRange": {
-                      "start": 32,
-                      "end": 36
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 1,
-                        "character": 14
-                      },
-                      "end": {
-                        "line": 1,
-                        "character": 18
-                      }
-                    },
-                    "contributor": "binder",
-                    "skipRenaming": false
-                  }
-                ]
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///later.mcdoc\\",\\"binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///later.mcdoc",
+              "contributor": "binder"
+            },
+            "data": {
+              "typeDef": {
+                "kind": "struct",
+                "fields": []
               }
             }
+          }
+        ],
+        "usages": {
+          "reference": [
+            {
+              "uri": "file:///client.mcdoc",
+              "range": {
+                "start": 13,
+                "end": 17
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 13
+                },
+                "end": {
+                  "line": 0,
+                  "character": 17
+                }
+              },
+              "fullRange": {
+                "start": 6,
+                "end": 17
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 0,
+                  "character": 6
+                },
+                "end": {
+                  "line": 0,
+                  "character": 17
+                }
+              },
+              "contributor": "binder",
+              "skipRenaming": false
+            },
+            {
+              "uri": "file:///client.mcdoc",
+              "range": {
+                "start": 32,
+                "end": 36
+              },
+              "posRange": {
+                "start": {
+                  "line": 1,
+                  "character": 14
+                },
+                "end": {
+                  "line": 1,
+                  "character": 18
+                }
+              },
+              "fullRange": {
+                "start": 32,
+                "end": 36
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 1,
+                  "character": 14
+                },
+                "end": {
+                  "line": 1,
+                  "character": 18
+                }
+              },
+              "contributor": "binder",
+              "skipRenaming": false
+            }
+          ],
+          "definition": [
+            {
+              "uri": "file:///later.mcdoc",
+              "range": {
+                "start": 7,
+                "end": 11
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 7
+                },
+                "end": {
+                  "line": 0,
+                  "character": 11
+                }
+              },
+              "fullRange": {
+                "start": 0,
+                "end": 14
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 14
+                }
+              },
+              "contributor": "binder",
+              "contributionId": "[1,\\"file:///later.mcdoc\\",\\"binder\\"]"
+            }
           ]
-        }
+        },
+        "subcategory": "struct"
       }
     }
   },

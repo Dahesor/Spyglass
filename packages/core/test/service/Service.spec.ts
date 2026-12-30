@@ -7,12 +7,12 @@ import {
 	Range,
 	Service,
 	SymbolImport,
-	SymbolIsotopeProvider,
-	SymbolIsotopeScope,
 	SymbolNode,
 	SymbolService,
+	SymbolSource,
 	SymbolStorage,
 	SymbolTable,
+	SymbolVisibility,
 } from '../../lib/index.js'
 import type { FileNode, Symbol, SymbolUsageType } from '../../lib/index.js'
 import { mockProjectData, mockResourceLocation } from '../utils.ts'
@@ -62,7 +62,7 @@ function addLocation(
 }
 
 describe('Service.getDefinitionLocations()', () => {
-	for (const scope of [SymbolIsotopeScope.Public, SymbolIsotopeScope.Protected]) {
+	for (const scope of [SymbolVisibility.Public, SymbolVisibility.Protected]) {
 		it(`finds consumer references and implementations from a dependency declaration (scope: ${scope})`, async t => {
 			const { service } = setup(t)
 			service.project.meta.resolveResourceLocation = mockResourceLocation
@@ -72,15 +72,16 @@ describe('Service.getDefinitionLocations()', () => {
 				0,
 				'name',
 			)
-			const dependency = new SymbolService(new SymbolStorage({}, mockResourceLocation))
-			dependency.query(declarationDoc, 'objective', 'aaaaaa').enterIsotope('doc', {
+			const dependency = new SymbolService(new SymbolStorage(undefined, mockResourceLocation))
+			dependency.query(declarationDoc, 'objective', 'aaaaaa').enterContribution('doc', {
 				data: {
-					scope,
-					source: SymbolIsotopeProvider.Explicit,
+					source: SymbolSource.Explicit,
 					origin: { uri: declarationDoc.uri },
-					...(scope === SymbolIsotopeScope.Protected
-						? { visibleWithin: [{ namespace: 'demo' }] }
-						: {}),
+					access: [
+						scope === SymbolVisibility.Protected
+							? { visibility: scope, visibleWithin: [{ namespace: 'demo' }] }
+							: { visibility: scope },
+					],
 				},
 				usage: { type: 'declaration', range: Range.create(0, 4) },
 			})
@@ -90,7 +91,7 @@ describe('Service.getDefinitionLocations()', () => {
 			const source = dependency.storage.global.objective!['aaaaaa']
 			SymbolImport.mergeDependencySymbols(
 				new SymbolService(service.project.symbolStorage),
-				SymbolTable.getDependencyExports(dependency.storage.global, 'package'),
+				dependency.storage.getDependencyExports('package'),
 			)
 			const importedView = SymbolTable.link(
 				SymbolTable.unlink(service.project.symbolStorage.global),
@@ -146,14 +147,14 @@ describe('Service.getDefinitionLocations()', () => {
 			)
 		})
 	}
-	it('does not associate same-named dependency isotopes with a different package', async t => {
+	it('does not associate same-named dependency contributions with a different package', async t => {
 		const { service } = setup(t)
 		const makeDependency = (uri: string) => {
-			const symbols = new SymbolService(new SymbolStorage({}))
-			symbols.query(uri, 'objective', 'aaaaaa').enterIsotope('doc', {
+			const symbols = new SymbolService(new SymbolStorage())
+			symbols.query(uri, 'objective', 'aaaaaa').enterContribution('doc', {
 				data: {
-					scope: SymbolIsotopeScope.Public,
-					source: SymbolIsotopeProvider.Explicit,
+					access: [{ visibility: SymbolVisibility.Public }],
+					source: SymbolSource.Explicit,
 					origin: { uri },
 				},
 				usage: { type: 'declaration' },
@@ -164,7 +165,7 @@ describe('Service.getDefinitionLocations()', () => {
 		const second = makeDependency('file:///dependency/second.mcfunction')
 		SymbolImport.mergeDependencySymbols(
 			new SymbolService(service.project.symbolStorage),
-			SymbolTable.getDependencyExports(second.storage.global, 'second'),
+			second.storage.getDependencyExports('second'),
 		)
 		new SymbolService(service.project.symbolStorage).query(doc, 'objective', 'aaaaaa')
 			.enter({

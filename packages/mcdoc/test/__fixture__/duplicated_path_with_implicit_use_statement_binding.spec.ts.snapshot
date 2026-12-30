@@ -3,147 +3,153 @@ exports[`mcdoc __fixture__ > duplicated path with implicit use statement binding
   "global": {
     "mcdoc": {
       "::module": {
-        "subcategory": "module",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///module.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "nextAnonymousIndex": 0
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///module.mcdoc",
-                    "range": {
-                      "start": 0,
-                      "end": 0
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 0
-                      }
-                    },
-                    "contributor": "uri_binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///module.mcdoc\\",\\"uri_binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
               }
+            ],
+            "origin": {
+              "uri": "file:///module.mcdoc",
+              "contributor": "uri_binder"
+            },
+            "data": {
+              "nextAnonymousIndex": 0
             }
-          ]
-        }
-      },
-      "::client": {
-        "subcategory": "module",
-        "scopes": {
-          "public": [
+          }
+        ],
+        "usages": {
+          "definition": [
             {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///client.mcdoc",
-                "contributor": "binder"
+              "uri": "file:///module.mcdoc",
+              "range": {
+                "start": 0,
+                "end": 0
               },
-              "data": {
-                "nextAnonymousIndex": 0
-              },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///client.mcdoc",
-                    "range": {
-                      "start": 0,
-                      "end": 0
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 0
-                      }
-                    },
-                    "contributor": "uri_binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      },
-      "::module::Used": {
-        "subcategory": "struct",
-        "scopes": {
-          "public": [
-            {
-              "identifier": "regular",
-              "source": 3,
-              "scope": 3,
-              "origin": {
-                "uri": "file:///module.mcdoc",
-                "contributor": "binder"
-              },
-              "data": {
-                "typeDef": {
-                  "kind": "struct",
-                  "fields": []
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 0
                 }
               },
-              "usages": {
-                "definition": [
-                  {
-                    "uri": "file:///module.mcdoc",
-                    "range": {
-                      "start": 7,
-                      "end": 11
-                    },
-                    "posRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 7
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 11
-                      }
-                    },
-                    "fullRange": {
-                      "start": 0,
-                      "end": 14
-                    },
-                    "fullPosRange": {
-                      "start": {
-                        "line": 0,
-                        "character": 0
-                      },
-                      "end": {
-                        "line": 0,
-                        "character": 14
-                      }
-                    },
-                    "contributor": "binder",
-                    "isotopeIdentifier": "regular"
-                  }
-                ]
-              }
+              "contributor": "uri_binder",
+              "contributionId": "[1,\\"file:///module.mcdoc\\",\\"uri_binder\\"]"
             }
           ]
-        }
+        },
+        "subcategory": "module"
+      },
+      "::client": {
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///client.mcdoc\\",\\"uri_binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///client.mcdoc",
+              "contributor": "uri_binder"
+            },
+            "data": {
+              "nextAnonymousIndex": 0
+            }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///client.mcdoc",
+              "range": {
+                "start": 0,
+                "end": 0
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 0
+                }
+              },
+              "contributor": "uri_binder",
+              "contributionId": "[1,\\"file:///client.mcdoc\\",\\"uri_binder\\"]"
+            }
+          ]
+        },
+        "subcategory": "module"
+      },
+      "::module::Used": {
+        "contributions": [
+          {
+            "identifier": "[1,\\"file:///module.mcdoc\\",\\"binder\\"]",
+            "source": 1,
+            "access": [
+              {
+                "visibility": 3
+              }
+            ],
+            "origin": {
+              "uri": "file:///module.mcdoc",
+              "contributor": "binder"
+            },
+            "data": {
+              "typeDef": {
+                "kind": "struct",
+                "fields": []
+              }
+            }
+          }
+        ],
+        "usages": {
+          "definition": [
+            {
+              "uri": "file:///module.mcdoc",
+              "range": {
+                "start": 7,
+                "end": 11
+              },
+              "posRange": {
+                "start": {
+                  "line": 0,
+                  "character": 7
+                },
+                "end": {
+                  "line": 0,
+                  "character": 11
+                }
+              },
+              "fullRange": {
+                "start": 0,
+                "end": 14
+              },
+              "fullPosRange": {
+                "start": {
+                  "line": 0,
+                  "character": 0
+                },
+                "end": {
+                  "line": 0,
+                  "character": 14
+                }
+              },
+              "contributor": "binder",
+              "contributionId": "[1,\\"file:///module.mcdoc\\",\\"binder\\"]"
+            }
+          ]
+        },
+        "subcategory": "struct"
       }
     }
   },

@@ -455,7 +455,7 @@ describe('\\N{…} completion', () => {
 	}
 
 	const setupCtx = (source: string, cursorOffset: number) => {
-		const symbols = new SymbolServiceCtor(new SymbolStorage({}))
+		const symbols = new SymbolServiceCtor(new SymbolStorage())
 		seedSymbols(symbols)
 		const projectData = mockProjectData({ symbolStorage: symbols.storage })
 		const doc = TextDocument.create('', '', 0, source)

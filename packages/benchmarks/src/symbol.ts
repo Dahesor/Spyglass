@@ -1,4 +1,4 @@
-import { SymbolService, SymbolStorage } from '@spyglassmc/core'
+import { Range, SymbolService, SymbolStorage, SymbolVisibility } from '@spyglassmc/core'
 import type { BenchContext } from './index.js'
 
 export function register(bench: BenchContext): void {
@@ -8,6 +8,27 @@ export function register(bench: BenchContext): void {
 			usage: { type: 'definition' },
 		})
 	}
+
+	const scoped = service.query('file:///src/doc', 'test', 'scoped').declare({
+		node: { type: 'symbol', range: Range.create(0, 6) },
+		access: [{
+			visibility: SymbolVisibility.Private,
+			visibleWithin: [{ glob: 'file:///src/**' }],
+		}],
+	})
+	for (let i = 0; i < 20_000; i++) {
+		service.query('file:///src/' + (i % 100), 'test', 'scoped').enter({ usage: {} })
+	}
+	bench.add('resolve a scoped declaration with 20000 references', () => {
+		if (!scoped.symbolView?.declaration?.length) {
+			throw new Error('Missing declaration')
+		}
+	})
+	bench.add('read cached references of a scoped declaration', () => {
+		if (scoped.symbolView?.reference?.length !== 20_000) {
+			throw new Error('Missing references')
+		}
+	})
 	let index = 0
 	const branches: SymbolService[] = []
 	bench.add('symbol lookup in 20000 symbols', () => {

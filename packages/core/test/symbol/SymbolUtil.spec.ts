@@ -1,4 +1,4 @@
-import { SymbolFormatter, SymbolService, SymbolStorage } from '@spyglassmc/core'
+import { SymbolFormatter, SymbolService, SymbolStorage, SymbolTable } from '@spyglassmc/core'
 import type { GlobalSymbolTable } from '@spyglassmc/core'
 import { describe, it } from 'node:test'
 
@@ -7,7 +7,7 @@ describe('SymbolUtil', () => {
 	const anotherFileUri = 'spyglassmc://another_test_file'
 	describe('contributeAs', () => {
 		it('Should execute correctly', (t) => {
-			const symbols = new SymbolService(new SymbolStorage({}))
+			const symbols = new SymbolService(new SymbolStorage())
 			symbols.contributeAs('uri_binder', () => {
 				symbols.query(fileUri, 'test', 'Bound').enter({
 					data: { desc: 'This symbol is URI bound.' },
@@ -20,7 +20,7 @@ describe('SymbolUtil', () => {
 	describe('clear()', () => {
 		it('Should clear all', (t) => {
 			// Set up the symbol table.
-			const global: GlobalSymbolTable = {}
+			const global: GlobalSymbolTable = SymbolTable.create()
 			const symbols = new SymbolService(new SymbolStorage(global))
 			symbols.query(fileUri, 'mcdoc', 'ShouldBeKept1').enter({
 				usage: { type: 'definition' },
@@ -56,7 +56,7 @@ describe('SymbolUtil', () => {
 	})
 	describe('lookup()', () => {
 		// Set up the symbol table.
-		const symbols = new SymbolService(new SymbolStorage({}))
+		const symbols = new SymbolService(new SymbolStorage())
 		symbols.query(fileUri, 'advancement', 'Foo').enter({ usage: { type: 'definition' } })
 			.member(
 				'Bar',
@@ -120,7 +120,7 @@ describe('SymbolUtil', () => {
 		]
 		for (const path of paths) {
 			it(`Should return correctly for “${path.join('.')}”`, (t) => {
-				const symbols = new SymbolService(new SymbolStorage({}))
+				const symbols = new SymbolService(new SymbolStorage())
 				symbols.query(fileUri, 'advancement', 'Foo').enter({
 					usage: { type: 'definition' },
 				})

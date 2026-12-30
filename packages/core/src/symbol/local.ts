@@ -13,12 +13,10 @@ export interface LocalSymbolContext {
 
 export type LocalSymbolTable = SymbolTable<LocalSymbol>
 
-export interface LocalSymbol extends SymbolBase, SymbolUsages {
+export interface LocalSymbol extends SymbolBase, SymbolUsages, SymbolMetadata {
 	isLocal: true
-	scopes?: never
-	unresolved?: never
-	blockedByParent?: never
-	data?: unknown
+	contributions?: never
+	usages?: never
 	desc?: string
 	deprecated?: boolean
 }
@@ -56,7 +54,7 @@ export namespace LocalSymbol {
 		if (metadata && 'deprecated' in metadata) {
 			symbol.deprecated = metadata.deprecated
 		}
-		service.appendSymbolUsage(symbol, addition.usage, doc, contributor, symbol)
+		service.appendSymbolUsage(symbol, addition.usage, doc, contributor)
 	}
 
 	export function isTrimmable(symbol: LocalSymbol): boolean {

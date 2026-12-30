@@ -10,8 +10,8 @@ import {
 	Logger,
 	Project,
 	resourceLocation,
-	SymbolIsotopeProvider,
 	SymbolService,
+	SymbolSource,
 	SymbolTable,
 	SymbolUtil,
 	UriStore,
@@ -333,15 +333,18 @@ describe('Project', () => {
 					)
 					const usage = { type: 'declaration' as const }
 					if (node.value === 'private') {
-						query.enterIsotope('private', {
-							data: { source: 0, scope: 0, visibleWithin: [{ glob: '**/dependency/**' }] },
+						query.enterContribution('private', {
+							data: {
+								source: 0,
+								access: [{ visibility: 0, visibleWithin: [{ glob: '**/dependency/**' }] }],
+							},
 							usage,
 						})
 					} else {
 						query.enter({
 							data: {
-								source: SymbolIsotopeProvider.Explicit,
-								scope: node.value === 'public' ? 3 : 2,
+								source: SymbolSource.Explicit,
+								access: [{ visibility: node.value === 'public' ? 3 : 2 }],
 							},
 							usage,
 						})
@@ -388,7 +391,9 @@ describe('Project', () => {
 		const copy = 'file:///copy/'
 		const other = 'file:///other/'
 		const { project } = await setup({
-			'/root/spyglass.json': JSON.stringify({ env: { dependencies: [first, copy] } }),
+			'/root/spyglass.json': JSON.stringify({
+				env: { enableSymbolCache: true, dependencies: [first, copy] },
+			}),
 			'/first/value.spyglasstest': 'foo',
 			'/copy/value.spyglasstest': 'foo',
 			'/other/value.spyglasstest': 'bar',
@@ -403,7 +408,7 @@ describe('Project', () => {
 			await fileUtil.writeFile(
 				project.externals,
 				`${ProjectRoot}spyglass.json`,
-				JSON.stringify({ env: { dependencies: [copy, first] } }),
+				JSON.stringify({ env: { enableSymbolCache: true, dependencies: [copy, first] } }),
 			)
 			reloaded = new Project({
 				cacheRoot: CacheRoot,
@@ -491,7 +496,7 @@ describe('Project', () => {
 			})
 			meta.registerBinder<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query(ctx.doc, 'test', fileUtil.basename(ctx.doc.uri)).enter({
-					data: { scope: 3, desc: node.value },
+					data: { access: [{ visibility: 3 }], desc: node.value },
 					usage: { type: 'declaration', node },
 				})
 			})
@@ -609,8 +614,8 @@ describe('Project', () => {
 				) {
 					query.enter({
 						data: {
-							source: SymbolIsotopeProvider.Explicit,
-							scope: 2,
+							source: SymbolSource.Explicit,
+							access: [{ visibility: 2 }],
 							desc: 'internal base',
 							data: 'internal data',
 						},
@@ -618,25 +623,33 @@ describe('Project', () => {
 					})
 				} else if (name === 'public' || name === 'shared') {
 					query.enter({
-						data: { source: SymbolIsotopeProvider.Explicit, scope: 3, desc: 'public base' },
+						data: {
+							source: SymbolSource.Explicit,
+							access: [{ visibility: 3 }],
+							desc: 'public base',
+						},
 						usage: { type: 'declaration', node },
 					})
 				}
 				if (name.startsWith('namespace_') || name === 'private') {
-					query.enterIsotope(`private:${ctx.doc.uri}`, {
+					query.enterContribution(`private:${ctx.doc.uri}`, {
 						data: {
-							scope: 0,
-							visibleWithin: [{ glob: 'file:///dependency/**' }],
+							access: [{
+								visibility: 0,
+								visibleWithin: [{ glob: 'file:///dependency/**' }],
+							}],
 							source: 0,
 						},
 						usage: { type: 'declaration', node },
 					})
 				}
 				if (name.startsWith('namespace_')) {
-					query.enterIsotope(`namespace:${ctx.doc.uri}`, {
+					query.enterContribution(`namespace:${ctx.doc.uri}`, {
 						data: {
-							scope: 1,
-							visibleWithin: [{ namespace: 'demo', glob: '**/data/demo/**' }],
+							access: [{
+								visibility: 1,
+								visibleWithin: [{ namespace: 'demo', glob: '**/data/demo/**' }],
+							}],
 							desc: 'namespace documentation',
 							source: 0,
 						},
@@ -648,6 +661,7 @@ describe('Project', () => {
 		const files: Record<string, string> = {
 			'/root/spyglass.json': JSON.stringify({
 				env: {
+					enableSymbolCache: true,
 					dependencies: [
 						'file:///dependency/',
 						'file:///second_dependency/',
@@ -748,11 +762,13 @@ describe('Project', () => {
 					'function',
 					'demo:public',
 				)
-					.enterIsotope('local-doc', {
+					.enterContribution('local-doc', {
 						data: {
 							source: 0,
-							scope: 0,
-							visibleWithin: [{ glob: `${ProjectRoot}private/**` }],
+							access: [{
+								visibility: 0,
+								visibleWithin: [{ glob: `${ProjectRoot}private/**` }],
+							}],
 							desc: 'local private',
 						},
 						usage: { type: 'declaration' },
@@ -839,8 +855,11 @@ describe('Project', () => {
 					'function',
 					'demo:example',
 				)
-					.enterIsotope('private', {
-						data: { scope: 0, visibleWithin: [{ glob: '**/private/**' }], source: 0 },
+					.enterContribution('private', {
+						data: {
+							access: [{ visibility: 0, visibleWithin: [{ glob: '**/private/**' }] }],
+							source: 0,
+						},
 						usage: { type: 'declaration' },
 					})
 			})

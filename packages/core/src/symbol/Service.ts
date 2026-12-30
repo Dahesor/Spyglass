@@ -1,21 +1,24 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
+import type { AstNode } from '../node/index.js'
 import { LocalSymbol, type LocalSymbolContext, type LocalSymbolTable } from './local.js'
-import { type SymbolAddition, type SymbolAdditionUsage, SymbolQuery } from './Query.js'
+import { SymbolQuery } from './Query.js'
 import type { SymbolStorage } from './Storage.js'
 import type {
 	AllCategory,
-	GlobalSymbolTable,
 	Symbol,
+	SymbolLocation,
 	SymbolLocationBuiltInContributor,
+	SymbolLookupResult,
 	SymbolMap,
-	SymbolUsages,
 	SymbolUsageType,
 	SymbolView,
 } from './Symbol.js'
 import { SymbolLocation, SymbolPath, SymbolUsageTypes } from './Symbol.js'
 import type { LookupResult } from './util.js'
 import { SymbolUtil } from './util.js'
-import { Isotope } from './util/isotope.js'
+import { contribute, removeUnusedContributions } from './util/contribution.js'
+import { getInternalMetadata, setInternalMetadata } from './util/location.js'
+import { isVisible, onSymbolChanged, resolveSymbol } from './util/resolution.js'
 
 export type SymbolTableTarget =
 	| { kind: 'local'; table: LocalSymbolTable }
@@ -223,40 +226,39 @@ export class SymbolService {
 		return SymbolUtil.lookupInTable(this.storage.global, category, path)
 	}
 
+	/** Clear a document's global contributions and its AST-local symbols*/
+	clearDocument(node: AstNode, options: SymbolClearOptions & { uri: string }): void {
+		this.clear(options)
+		LocalSymbol.clear(this, node, options)
+	}
+
 	/**
-	 * @param contributor clear symbol locations contributed by this contributor. Omit to select all contributors.
-	 * @param uri clear symbol locations associated with this URI.
-	 * @param predicate clear symbol locations matching this predicate
+	 * Clear contributions by origin and usages by location.
+	 * A predicate limits removal to matching usages and their associated contributions.
 	 */
 	clear(
-		{ uri, contributor, predicate = () => true }: SymbolClearOptions,
+		{ uri, contributor, predicate }: SymbolClearOptions,
 	): void {
 		this.runOrDefer(() => {
-			const paths = this.storage.getPaths(uri || undefined, contributor)
+			if (!predicate) {
+				this.storage.clearContributions(uri, contributor)
+			}
+			const paths = this.storage.getPaths(uri, contributor)
 			for (const key of paths) {
 				const path = SymbolPath.fromString(key)
 				const { symbol } = this.lookup(path.category, path.path)
 				if (!symbol) {
 					continue
 				}
-				const removedIds = new Set<string>()
-				let removed = false
-				this.removeLocationsFromSymbol(
+
+				this.#removeLocations(
 					symbol,
-					(data) => {
-						const remove = (!uri || data.location.uri === uri)
-							&& (!contributor || data.location.contributor === contributor)
-							&& predicate(data)
-						if (remove && data.location.isotopeIdentifier !== undefined) {
-							removedIds.add(data.location.isotopeIdentifier)
-						}
-						removed ||= remove
-						return remove
-					},
+					data =>
+						(uri === undefined || data.location.uri === uri)
+						&& (contributor === undefined || data.location.contributor === contributor)
+						&& (!predicate || predicate(data)),
+					predicate !== undefined,
 				)
-				if (removed) {
-					Isotope.cleanupAfterLocationRemoval(this, symbol, removedIds)
-				}
 			}
 			this.trim()
 		})
@@ -286,25 +288,50 @@ export class SymbolService {
 		symbol: Symbol,
 		predicate: (this: void, data: SymbolLocationEntry) => boolean,
 	): void {
-		this.runOrDefer(() => {
-			for (const container of SymbolUtil.allUsageContainers(symbol)) {
-				for (const type of SymbolUsageTypes) {
-					const locations = container[type]
-					const retained = locations?.filter(location => {
-						if (!predicate({ location, symbol, type })) {
-							return true
-						}
-						if (!LocalSymbol.is(symbol)) {
-							this.storage.recordLocationRemoved(symbol, location)
-						}
-						return false
-					})
-					if (retained?.length !== locations?.length) {
-						container[type] = retained
+		this.runOrDefer(() => this.#removeLocations(symbol, predicate, true))
+	}
+
+	#removeLocations(
+		symbol: Symbol,
+		predicate: (this: void, data: SymbolLocationEntry) => boolean,
+		removeLinkedContributions: boolean,
+	): void {
+		const usages = SymbolUtil.getUsages(symbol)
+		const removed = removeLinkedContributions ? new Set<string>() : undefined
+		let changed = false
+		for (const type of SymbolUsageTypes) {
+			const locations = usages[type]
+			if (!locations) {
+				continue
+			}
+			const retained = locations.filter(location => {
+				if (!predicate({ location, symbol, type })) {
+					return true
+				}
+				if (!symbol.isLocal) {
+					this.storage.recordLocationRemoved(symbol, location)
+					const id = removed && getInternalMetadata(location)?.contributionId
+					if (id !== undefined) {
+						removed?.add(id)
 					}
 				}
+				return false
+			})
+			if (retained.length !== locations.length) {
+				changed = true
+				if (retained.length) {
+					usages[type] = retained
+				} else {
+					delete usages[type]
+				}
 			}
-		})
+		}
+		if (changed && !symbol.isLocal) {
+			if (removed?.size) {
+				removeUnusedContributions(this.storage, symbol, removed)
+			}
+			onSymbolChanged(symbol, 'usagesRemoved')
+		}
 	}
 
 	/** @returns The symbols visible from the uri. */
@@ -382,7 +409,7 @@ export class SymbolService {
 		const ans = SymbolUtil.put<Symbol>(parentMap, identifier, {
 			...(target.kind === 'local'
 				? { isLocal: true as const }
-				: {}),
+				: { contributions: [], usages: {} }),
 			category,
 			identifier,
 			...(parentSymbol ? { parentSymbol } : {}),
@@ -415,12 +442,19 @@ export class SymbolService {
 			LocalSymbol.amendSymbol(this, symbol, addition, doc, contributor)
 		} else {
 			this.amendSymbolMetadata(symbol, addition.data)
-			Isotope.amendSymbol(this, symbol, addition, doc, contributor)
+			const contribution = contribute(
+				this.storage,
+				symbol,
+				addition,
+				SymbolUtil.toUri(doc),
+				contributor,
+			)
+			this.appendSymbolUsage(symbol, addition.usage, doc, contributor, contribution?.identifier)
 		}
 	}
 
 	/**
-	 * Creates a symbol location from the supplied usage and appends it to the owner.
+	 * Creates a symbol location from the supplied usage and appends it to the symbol.
 	 *
 	 * Does nothing if `addition` is undefined. The usage type defaults to `reference`.
 	 * For URIs other than file: and archive:, the location is stored without range information.
@@ -429,33 +463,34 @@ export class SymbolService {
 	 * @param addition The usage to record, including its node or range and metadata.
 	 * @param doc The document used to create the location.
 	 * @param contributor The contributor responsible for the usage, if specified.
-	 * @param usages The current destination of this usage.
-	 * @param isotopeIdentifier The provider contributed by this location, if any.
+	 * @param contributionId The provider contributed by this location, if any.
 	 */
 	appendSymbolUsage(
 		symbol: Symbol,
 		addition: SymbolAdditionUsage | undefined,
 		doc: TextDocument | string,
 		contributor: string | undefined,
-		usages: SymbolUsages,
-		isotopeIdentifier?: string,
+		contributionId?: string,
 	): void {
 		if (addition) {
 			const type = addition.type ?? 'reference'
-			const arr = (usages[type] ??= [])
+			const arr = (SymbolUtil.getUsages(symbol)[type] ??= [])
 			const range = addition.node ?? addition.range ?? 0
 			const location = SymbolLocation.create(doc, range, addition.fullRange, contributor, {
-				isotopeIdentifier,
 				accessType: addition.accessType,
 				skipRenaming: addition.skipRenaming,
 				...(addition.fromFile ? { fromFile: true } : {}),
 			})
+			if (contributionId !== undefined) {
+				setInternalMetadata(location, { contributionId })
+			}
 			arr.push(location)
 			if (addition.node) {
 				addition.node.symbol = symbol
 			}
 			if (!LocalSymbol.is(symbol)) {
 				this.storage.recordLocationAdded(symbol, location)
+				onSymbolChanged(symbol, { type, location })
 			}
 		}
 	}
@@ -501,49 +536,16 @@ export class SymbolService {
 		return !symbol.parentSymbol || this.isVisible(symbol.parentSymbol, uri)
 	}
 
-	/** @returns A {@link SymbolView} from the given URI context. */
-	viewFromContext(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
-		if (!symbol || !this.areAncestorsVisible(symbol, uri)) {
-			return undefined
-		}
-		const isLocal = LocalSymbol.is(symbol)
-		const isotope = isLocal
-			? undefined
-			: Isotope.selectIsotope(symbol, uri, this.storage.resolveResourceLocation)
-		const usages = isLocal ? symbol : isotope?.usages ?? Isotope.unresolvedOnly(symbol)
-		if (!usages) {
-			return undefined
-		}
-		const metadata = isLocal ? symbol : isotope
-		return {
-			symbol,
-			category: symbol.category,
-			path: symbol.path,
-			identifier: symbol.identifier,
-			subcategory: symbol.subcategory,
-			relations: symbol.relations,
-			desc: metadata?.desc,
-			data: metadata?.data,
-			deprecated: metadata?.deprecated,
-			declaration: usages.declaration,
-			definition: usages.definition,
-			implementation: usages.implementation,
-			reference: usages.reference,
-			typeDefinition: usages.typeDefinition,
-		}
+	resolve(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
+		return resolveSymbol(symbol, uri, this.storage.resolveResourceLocation)
 	}
 
-	/** @returns Whether the symbol is visible from the given URI. */
+	viewFromContext(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
+		return this.resolve(symbol, uri)
+	}
+
 	isVisible(symbol: Symbol, uri: string | undefined): boolean {
-		for (let current: Symbol | undefined = symbol; current; current = current.parentSymbol) {
-			if (
-				!current.isLocal && !Isotope.unresolvedOnly(current)
-				&& !Isotope.selectIsotope(current, uri, this.storage.resolveResourceLocation)
-			) {
-				return false
-			}
-		}
-		return true
+		return isVisible(symbol, uri, this.storage.resolveResourceLocation)
 	}
 
 	/** @returns Whether the file symbol exists but is inaccessible from the given URI. */

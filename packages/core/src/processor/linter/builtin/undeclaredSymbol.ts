@@ -10,17 +10,12 @@ import { LocalSymbol, LocalSymbolVisibility, SymbolUtil } from '../../../symbol/
 import type { Linter } from '../Linter.js'
 
 export const undeclaredSymbol: Linter<AstNode> = (node, ctx) => {
-	const resolvedSymbol = ctx.symbols.resolveAlias(node.symbol)
-	if (
-		!node.symbol
-		|| ctx.symbols.hasNoAccessToFileSymbol(
-			resolvedSymbol,
-			ctx.doc.uri,
-		)
-		|| SymbolUtil.isDeclared(
-			ctx.symbols.viewFromContext(resolvedSymbol, ctx.doc.uri),
-		)
-	) {
+	if (!node.symbol) {
+		return
+	}
+	const resolvedSymbol = ctx.symbols.resolveAlias(node.symbol, ctx.doc.uri)
+	const view = ctx.symbols.resolve(resolvedSymbol, ctx.doc.uri)
+	if (view ? SymbolUtil.isDeclared(view) : SymbolUtil.isFromFile(resolvedSymbol)) {
 		return
 	}
 	const action = getAction(ctx.ruleValue as Config, node.symbol, ctx)

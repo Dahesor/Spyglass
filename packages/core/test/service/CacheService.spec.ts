@@ -34,7 +34,9 @@ it('discards stale symbols when loading a legacy cache without imports', async (
 		projectRoots: ['file:///root/'],
 		externals,
 		logger,
-		defaultConfig: ConfigService.merge(VanillaConfig, { env: { dependencies: [] } }),
+		defaultConfig: ConfigService.merge(VanillaConfig, {
+			env: { enableSymbolCache: true, dependencies: [] },
+		}),
 	})
 	try {
 		await project.init()
@@ -61,7 +63,9 @@ it('restores imports and diagnostics across reloads and clears them on reset', a
 			projectRoots: ['file:///root/'],
 			externals,
 			logger,
-			defaultConfig: ConfigService.merge(VanillaConfig, { env: { dependencies: [] } }),
+			defaultConfig: ConfigService.merge(VanillaConfig, {
+				env: { enableSymbolCache: true, dependencies: [] },
+			}),
 		})
 	const project = create()
 	const reloaded = create()

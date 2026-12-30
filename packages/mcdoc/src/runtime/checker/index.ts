@@ -882,14 +882,8 @@ function simplifyReference<T>(
 		}
 	}
 	if (context.ctx.config.env.enableMcdocCaching && !simplifiedResult.dynamicData) {
-		symbol.amend({
-			data: {
-				data: {
-					...data,
-					simplifiedTypeDef: simplifiedResult.typeDef,
-				} satisfies TypeDefSymbolData,
-			},
-		})
+		const newData: TypeDefSymbolData = { ...data, simplifiedTypeDef: simplifiedResult.typeDef }
+		symbol.amendCanonicalData(newData)
 	}
 	return simplifiedResult
 }
@@ -968,13 +962,11 @@ function resolveIndices<T>(
 			if (simplifiedResult.dynamicData) {
 				dynamicData = true
 			} else if (context.ctx.config.env.enableMcdocCaching && source.query) {
-				source.query.member(
-					key,
-					s =>
-						s.amend({
-							data: { data: { ...data, simplifiedTypeDef: simplifiedResult.typeDef } },
-						}),
-				)
+				const newData: TypeDefSymbolData = {
+					...data,
+					simplifiedTypeDef: simplifiedResult.typeDef,
+				}
+				source.query.member(key, s => s.amendCanonicalData(newData))
 			}
 			if (simplifiedResult.typeDef.kind === 'union') {
 				values.push(...simplifiedResult.typeDef.members)

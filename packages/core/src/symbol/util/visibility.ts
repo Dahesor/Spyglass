@@ -1,25 +1,25 @@
 import picomatch from 'picomatch'
 import { ResourceLocation } from '../../common/index.js'
-import type { IsotopeVisibility } from '../Symbol.js'
+import type { VisibilityRule } from '../Symbol.js'
 
 export type ResourceLocationResolver = (uri: string) => ResourceLocation | undefined
 
-// It should be quite common for multiple symbols/isotopes to share the same scope
+// It should be quite common for multiple contributions to share the same scope
 // So caching should help here
 interface VisibilityPredicate {
 	matches(uri: string, location?: Omit<ResourceLocation, 'isTag'>): boolean
 }
 interface CachedVisibility {
-	rules: IsotopeVisibility[]
+	rules: readonly VisibilityRule[]
 	cache: VisibilityPredicate
 }
-const byRules = new WeakMap<IsotopeVisibility[], CachedVisibility>()
+const byRules = new WeakMap<readonly VisibilityRule[], CachedVisibility>()
 const sharedScopes = new Map<string, CachedVisibility>()
 const MaxSharedScopes = 2048
 
 /** @returns `true` if the given URI matches the specified visibility rules. */
 export function matchesVisibility(
-	rules: IsotopeVisibility[],
+	rules: readonly VisibilityRule[],
 	uri: string,
 	location?: Omit<ResourceLocation, 'isTag'>,
 ): boolean {
@@ -46,7 +46,7 @@ export function matchesVisibility(
 	return getVisibilityScope(rules).matches(uri, location)
 }
 
-function getVisibilityScope(rules: IsotopeVisibility[]): VisibilityPredicate {
+function getVisibilityScope(rules: readonly VisibilityRule[]): VisibilityPredicate {
 	const existing = byRules.get(rules)
 	if (existing && validateCache(rules, existing.rules)) {
 		return existing.cache
@@ -115,7 +115,10 @@ function getVisibilityScope(rules: IsotopeVisibility[]): VisibilityPredicate {
 	return cached.cache
 }
 
-function validateCache(rules: IsotopeVisibility[], snapshot: IsotopeVisibility[]): boolean {
+function validateCache(
+	rules: readonly VisibilityRule[],
+	snapshot: readonly VisibilityRule[],
+): boolean {
 	if (rules.length !== snapshot.length) {
 		return false
 	}

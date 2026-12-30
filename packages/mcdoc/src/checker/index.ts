@@ -9,7 +9,7 @@ const reference: SyncChecker<ReferenceTypeNode> = (node, ctx) => {
 	const { path } = ReferenceTypeNode.destruct(node)
 	const { children } = PathNode.destruct(path)
 	const symbol = children.findLast((c) =>
-		c.symbol && c.symbol.category === 'mcdoc' && c.symbol.subcategory !== 'module'
+		c.symbol?.category === 'mcdoc' && c.symbol.subcategory !== 'module'
 	)?.symbol
 	const data = symbol?.isLocal ? symbol.data : SymbolUtil.getCanonicalData(symbol)
 	if (!symbol || !TypeDefSymbolData.is(data)) {

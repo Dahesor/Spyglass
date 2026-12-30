@@ -5,7 +5,7 @@ import type { AstNode } from '../../lib/index.js'
 
 describe('GlobalSymbol', () => {
 	it('recognizes local tables and newly created maps through different state proxies', t => {
-		const util = new SymbolService(new SymbolStorage({}))
+		const util = new SymbolService(new SymbolStorage())
 		const doc = TextDocument.create('file:///test.mcfunction', 'mcfunction', 0, '')
 		const node: AstNode = { type: 'file', range: Range.create(0) }
 		node.locals = LocalSymbol.createTable()

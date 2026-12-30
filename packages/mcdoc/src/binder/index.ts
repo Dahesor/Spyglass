@@ -155,9 +155,7 @@ export const fileModule = AsyncBinder.create<ModuleNode>(async (node, ctx) => {
 
 export async function module_(node: ModuleNode, ctx: McdocBinderContext): Promise<void> {
 	const data: ModuleSymbolData = { nextAnonymousIndex: 0 }
-	ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', ctx.moduleIdentifier).amend({
-		data: { data },
-	})
+	ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', ctx.moduleIdentifier).amendCanonicalData(data)
 
 	hoist(node, { ...ctx, isHoisting: true })
 
@@ -717,14 +715,14 @@ function resolvePath(
 }
 
 function identifierToUri(module: string, ctx: BinderContext): string | undefined {
-	return ctx.symbols.storage.global.mcdoc?.[module]?.scopes?.public?.[0]?.usages.definition?.[0]
+	return ctx.symbols.query(ctx.doc, 'mcdoc', module).symbolView?.definition?.[0]
 		?.uri
 }
 
 function uriToIdentifier(uri: string, ctx: CheckerContext): string | undefined {
 	return ctx.symbols.getSymbolsInFile(uri).find((symbol) => {
 		return (symbol.category === 'mcdoc' && symbol.subcategory === 'module'
-			&& symbol.scopes?.public?.[0]?.usages.definition?.some((loc) => loc.uri === uri))
+			&& SymbolUtil.getUsages(symbol).definition?.some((loc) => loc.uri === uri))
 	})?.identifier
 }
 

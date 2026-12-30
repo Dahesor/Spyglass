@@ -10,13 +10,12 @@ export function getCurrentFunctionID(ctx: core.ProcessorContext): string | undef
 		if (symbol.category !== 'function') {
 			continue
 		}
-		for (const owner of core.SymbolUtil.allUsageContainers(symbol)) {
-			const isCurrentFile = (location: core.SymbolLocation) =>
-				location.uri === ctx.doc.uri
-				&& (location.fromFile || location.contributor === 'uri_binder')
-			if (owner.definition?.some(isCurrentFile) || owner.implementation?.some(isCurrentFile)) {
-				return symbol.identifier
-			}
+		const owner = core.SymbolUtil.getUsages(symbol)
+		const isCurrentFile = (location: core.SymbolLocation) =>
+			location.uri === ctx.doc.uri
+			&& (location.fromFile || location.contributor === 'uri_binder')
+		if (owner.definition?.some(isCurrentFile) || owner.implementation?.some(isCurrentFile)) {
+			return symbol.identifier
 		}
 	}
 	const match = /\/data\/([^/]+)\/functions?\/(.+)\.mcfunction$/.exec(ctx.doc.uri)
@@ -31,12 +30,11 @@ export function restoreFunctionDefinition(ctx: core.BinderContext): void {
 	const identifier = privateFunctions.get(ctx.doc.uri)
 	if (identifier) {
 		const symbol = ctx.symbols.lookup('function', [identifier]).symbol
-		const restored = symbol && core.SymbolUtil.allUsageContainers(symbol).some(owner => {
-			const isFileDefinition = (location: core.SymbolLocation) =>
+		const restored = symbol
+			&& core.SymbolUtil.getUsages(symbol).definition?.some(location =>
 				location.uri === ctx.doc.uri && location.contributor === 'uri_binder'
 				&& location.fromFile
-			return owner.definition?.some(isFileDefinition)
-		})
+			)
 		if (!restored) {
 			ctx.symbols.contributeAs('uri_binder', () => {
 				ctx.symbols.query(ctx.doc.uri, 'function', identifier).enter({

@@ -3,7 +3,7 @@ import type { AstNode } from '../../../node/index.js'
 import type { Linter } from '../Linter.js'
 
 export const noAccessToSymbol: Linter<AstNode> = (node, ctx) => {
-	const symbol = ctx.symbols.resolveAlias(node.symbol)
+	const symbol = ctx.symbols.resolveAlias(node.symbol, ctx.doc.uri)
 	if (
 		!symbol
 		|| !ctx.symbols.hasNoAccessToFileSymbol(

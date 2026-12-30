@@ -58,7 +58,7 @@ export function mockProjectData(data: Partial<ProjectData> = {}): ProjectData {
 		roots: data.roots ?? [],
 		symbolStorage: data.symbolStorage
 			?? new SymbolStorage(
-				{},
+				undefined,
 				uri => project.meta.resolveResourceLocation?.(uri, ContextBase.create(project)),
 			),
 	}
@@ -201,7 +201,7 @@ export interface SimpleProjectState {
 
 export class SimpleProject {
 	readonly #colorTokens: ColorToken[] = []
-	readonly #global: GlobalSymbolTable = Object.create(null)
+	readonly #global: GlobalSymbolTable = SymbolTable.create()
 	#nodes: Record<string, FileNode<AstNode>> = Object.create(null)
 
 	readonly #symbolStorage = new SymbolStorage(this.#global)

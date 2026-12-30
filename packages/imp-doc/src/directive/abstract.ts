@@ -266,46 +266,44 @@ export abstract class ScopedAccessModifierDirective extends AccessModifierDirect
 	private escapeGlob(value: string): string {
 		return value.replace(/[\\*?\[\]{}()!+@]/g, '\\$&')
 	}
-	protected parentRules(value: string, ctx: core.BinderContext): core.IsotopeVisibility[] {
+	protected parentRules(value: string, ctx: core.BinderContext): core.VisibilityRules {
 		const location = ctx.meta.resolveResourceLocation?.(ctx.doc.uri, ctx)
-		const rules: core.IsotopeVisibility[] = []
-		if (location) {
-			const path = [...location.path]
-			const parts = value.split('/')
-			while (parts[0] === '%parent') {
-				path.pop()
-				parts.shift()
-			}
-			path.push(...parts.filter(Boolean))
-			rules.push({
-				namespace: location.namespace ?? core.ResourceLocation.DefaultNamespace,
-				...(path.length ? { path: path.join('/') } : {}),
-			})
+		const self = { glob: this.escapeGlob(ctx.doc.uri) }
+		if (!location) {
+			return [self]
 		}
-		rules.push({ glob: this.escapeGlob(ctx.doc.uri) })
-		return rules
+		const path = [...location.path]
+		const parts = value.split('/')
+		while (parts[0] === '%parent') {
+			path.pop()
+			parts.shift()
+		}
+		path.push(...parts.filter(Boolean))
+		return [{
+			namespace: location.namespace ?? core.ResourceLocation.DefaultNamespace,
+			...(path.length ? { path: path.join('/') } : {}),
+		}, self]
 	}
 	protected withinRules(
 		directive: core.DeepReadonly<DocDirectiveNode>,
 		ctx: core.BinderContext,
-	): core.IsotopeVisibility[] | undefined {
+	): core.VisibilityRules | undefined {
 		const within = directive.argumentNode
 		if (!core.StringNode.is(within)) {
 			return undefined
 		}
-		const rules: core.IsotopeVisibility[] = []
-		if (this.isValidWithin(directive, ctx.doc.getText())) {
-			if (within.quote) {
-				rules.push({ glob: within.value })
-			} else if (within.value.startsWith('%parent')) {
-				return this.parentRules(within.value, ctx)
-			} else {
-				const [namespace, path] = within.value.split(':')
-				rules.push({ namespace, ...(path ? { path } : {}) })
-			}
+		const self = { glob: this.escapeGlob(ctx.doc.uri) }
+		if (!this.isValidWithin(directive, ctx.doc.getText())) {
+			return [self]
 		}
-		rules.push({ glob: this.escapeGlob(ctx.doc.uri) })
-		return rules
+		if (within.quote) {
+			return [{ glob: within.value }, self]
+		}
+		if (within.value.startsWith('%parent')) {
+			return this.parentRules(within.value, ctx)
+		}
+		const [namespace, path] = within.value.split(':')
+		return [{ namespace, ...(path ? { path } : {}) }, self]
 	}
 	override completer(
 		node: core.DeepReadonly<DocDirectiveNode>,

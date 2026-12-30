@@ -1,19 +1,20 @@
-import { describe, it } from 'node:test'
+import { describe, it, type TestContext } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import {
 	LocalSymbol,
 	Range,
 	StateProxy,
-	SymbolIsotopeProvider,
-	SymbolIsotopeScope,
 	SymbolService,
+	SymbolSource,
 	SymbolStorage,
 	SymbolUtil,
+	SymbolVisibility,
 } from '../../lib/index.js'
-import type { AstNode, LookupResult } from '../../lib/index.js'
+import type { AstNode, SymbolLookupResult } from '../../lib/index.js'
+import { lookupSymbolInTable } from '../../lib/symbol/Symbol.js'
 
 function setup() {
-	const service = new SymbolService(new SymbolStorage({}))
+	const service = new SymbolService(new SymbolStorage())
 	const doc = TextDocument.create('file:///test.mcfunction', 'mcfunction', 0, '')
 	const file: AstNode = { type: 'file', range: Range.create(0), locals: LocalSymbol.createTable() }
 	const block: AstNode = {
@@ -29,6 +30,15 @@ function setup() {
 }
 
 describe('LocalSymbol', () => {
+	it('accepts a subcategory from a reference and keeps it when omitted', t => {
+		const { util, doc, child } = setup()
+		const query = LocalSymbol.queryInsideScope(util, { doc, node: child }, 0, 'test', 'item')
+		query.enter({ data: { subcategory: 'kind' }, usage: { type: 'reference' } })
+		query.enter({ data: { subcategory: undefined }, usage: { type: 'definition' } })
+		t.assert.equal(query.symbol?.subcategory, 'kind')
+		t.assert.equal(query.symbolView?.subcategory, 'kind')
+	})
+
 	it('shadows the complete member tree for lookup, completion and writes', t => {
 		const { util, doc, child, block } = setup()
 		const ctx = { doc, node: child }
@@ -100,11 +110,10 @@ describe('LocalSymbol', () => {
 
 	it('keeps a restricted view meaningful through copying and proxying', t => {
 		const { util, doc } = setup()
-		const query = util.query(doc, 'test', 'private').enterIsotope('private', {
+		const query = util.query(doc, 'test', 'private').enterContribution('private', {
 			data: {
-				scope: SymbolIsotopeScope.Private,
-				source: SymbolIsotopeProvider.Regular,
-				visibleWithin: [{ glob: doc.uri }],
+				access: [{ visibility: SymbolVisibility.Private, visibleWithin: [{ glob: doc.uri }] }],
+				source: SymbolSource.Regular,
 			},
 			usage: { type: 'definition' },
 		})
@@ -120,24 +129,42 @@ describe('LocalSymbol', () => {
 		)
 	})
 
-	it('rejects the former local isotope scope even for untyped callers', t => {
-		const { util, doc } = setup()
-		t.assert.throws(() =>
-			util.query(doc, 'test', 'bad').enterIsotope('local', {
-				// @ts-expect-error Local is no longer an isotope scope.
-				data: { source: SymbolIsotopeProvider.Regular, scope: -1 },
-			}), /Invalid isotope scope/)
-		t.assert.equal(util.lookup('test', ['bad']).symbol, undefined)
+	it('merges local and global names without inheriting prototype properties', (t: TestContext) => {
+		const { util, doc, child, file } = setup()
+		const usage = { type: 'definition' } as const
+		const global = util.query(doc, 'constructor', 'toString').enter({ usage })
+		const local = util.queryInTable(
+			{ kind: 'local', table: file.locals! },
+			doc,
+			'constructor',
+			'__proto__',
+		)
+		local.enter({ usage }).member('valueOf', member => member.enter({ usage }))
+		const visible = util.query({ doc, node: child }, 'constructor').visibleMembers
+		t.assert.ok(!Object.getPrototypeOf(file.locals!))
+		t.assert.ok(!Object.getPrototypeOf(file.locals!['constructor']!))
+		t.assert.ok(!Object.getPrototypeOf(local.symbol!.members!))
+		t.assert.ok(!Object.getPrototypeOf(visible))
+		t.assert.equal(visible['__proto__'], local.symbol)
+		t.assert.equal(visible['toString'], global.symbol)
+		t.assert.equal(visible['valueOf'], undefined)
+		t.assert.equal(util.query(doc, 'constructor', '__proto__').symbol, undefined)
 	})
 
-	it('uses the explicit target kind for empty tables without registration', t => {
+	it('distinguishes an empty local table from the service’s global table', t => {
 		const { util, doc } = setup()
-		const local = util.queryInTable({ kind: 'local', table: {} }, doc, 'test', 'x')
-		const global = util.queryInTable({ kind: 'global', table: {} }, doc, 'test', 'x')
+		const local = util.queryInTable(
+			{ kind: 'local', table: LocalSymbol.createTable() },
+			doc,
+			'test',
+			'x',
+		)
+		const global = util.queryInTable({ kind: 'global' }, doc, 'test', 'x')
 		local.enter({ usage: { type: 'definition' } })
 		global.enter({ usage: { type: 'definition' } })
 		t.assert.equal(LocalSymbol.is(local.symbol), true)
 		t.assert.equal(LocalSymbol.is(global.symbol), false)
+		t.assert.equal(global.symbol, util.lookup('test', ['x']).symbol)
 		t.assert.equal(local.symbolView?.definition?.length, 1)
 		t.assert.equal(global.symbolView?.definition?.length, 1)
 	})
@@ -225,11 +252,16 @@ describe('LocalSymbol', () => {
 		t.assert.equal(symbol.definition?.length, 1)
 		t.assert.equal(util.storage.global.mcdoc, undefined)
 	})
-	it('rejects isotope writes to a local table', t => {
+	it('rejects contribution writes to a local table', t => {
 		const { util, doc, file, child } = setup()
 		t.assert.throws(() =>
 			LocalSymbol.queryInsideScope(util, { doc, node: child }, 1, 'test', 'name')
-				.enterIsotope('regular', { data: { scope: SymbolIsotopeScope.Public, source: 3 } })
+				.enterContribution('regular', {
+					data: {
+						access: [{ visibility: SymbolVisibility.Public }],
+						source: SymbolSource.Regular,
+					},
+				})
 		)
 		t.assert.equal(file.locals!['test']?.['name'], undefined)
 	})
@@ -254,9 +286,9 @@ function lookup(
 	node: AstNode,
 	category: string,
 	path: readonly string[],
-): LookupResult | undefined {
+): SymbolLookupResult | undefined {
 	for (const table of LocalSymbol.getLocalsToRoot(node)) {
-		const result = SymbolUtil.lookupInTable(table, category, path)
+		const result = lookupSymbolInTable(table, category, path)
 		if (result.symbol) {
 			return result
 		}
