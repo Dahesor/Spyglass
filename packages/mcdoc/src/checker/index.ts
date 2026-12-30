@@ -11,7 +11,7 @@ const reference: SyncChecker<ReferenceTypeNode> = (node, ctx) => {
 	const symbol = children.findLast((c) =>
 		c.symbol?.category === 'mcdoc' && c.symbol.subcategory !== 'module'
 	)?.symbol
-	const data = symbol?.isLocal ? symbol.data : SymbolUtil.getCanonicalData(symbol)
+	const data = symbol?.isLocal ? symbol.contributions[0].data : SymbolUtil.getCanonicalData(symbol)
 	if (!symbol || !TypeDefSymbolData.is(data)) {
 		return
 	}

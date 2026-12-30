@@ -1,19 +1,14 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 import { bigintJsonNumberReplacer, type DeepReadonly } from '../common/index.js'
-import { LocalSymbol } from './local.js'
+import type { LocalSymbol } from './local.js'
 import type { SymbolAdditionUsage } from './Query.js'
-import { getSymbolResolution } from './Storage.js'
-import {
-	createSymbolMap,
-	SymbolLocation,
-	SymbolPath,
-	SymbolUsageTypes,
-	SymbolVisibility,
-} from './Symbol.js'
+import type { SymbolLocationEntry } from './Service.js'
+import { createSymbolMap, SymbolLocation, SymbolPath, SymbolUsageTypes } from './Symbol.js'
 import type {
-	GlobalSymbol,
+	MutableGlobalSymbol,
 	MutableSymbolMap,
 	MutableSymbolTable,
+	MutableSymbolUsages,
 	Symbol,
 	SymbolLookupResult,
 	SymbolMap,
@@ -22,8 +17,8 @@ import type {
 	SymbolUsageType,
 	SymbolView,
 } from './Symbol.js'
-import { activeUsages, storeUsages } from './util/location.js'
-import { resolveSymbol } from './util/view.js'
+import { activeUsages, hasUsages, storeUsages } from './util/location.js'
+import { canonicalContribution, resolveSymbol } from './util/view.js'
 
 export function createLocation(
 	doc: TextDocument | string,
@@ -37,6 +32,41 @@ export function createLocation(
 		contributor,
 		usage,
 	)
+}
+
+export function removeUsages(
+	symbol: LocalSymbol | MutableGlobalSymbol,
+	predicate: (entry: SymbolLocationEntry) => boolean,
+): SymbolLocation[] {
+	const removed: SymbolLocation[] = []
+	const replacements: MutableSymbolUsages = {}
+	for (const type of SymbolUsageTypes) {
+		const locations = symbol.usages[type]
+		if (!locations) {
+			continue
+		}
+		const retained = locations.filter(location => {
+			if (!predicate({ location, symbol, type })) {
+				return true
+			}
+			removed.push(location)
+			return false
+		})
+		if (retained.length !== locations.length) {
+			replacements[type] = retained
+		}
+	}
+	if (removed.length) {
+		for (const type of SymbolUsageTypes) {
+			const retained = replacements[type]
+			if (retained?.length) {
+				symbol.usages[type] = retained
+			} else if (retained) {
+				delete symbol.usages[type]
+			}
+		}
+	}
+	return removed
 }
 
 export function getWriteTarget<S extends Symbol & { members?: MutableSymbolMap<S> }>(
@@ -75,22 +105,13 @@ export namespace SymbolUtil {
 
 	/** @returns `true` if the symbol can be safely removed */
 	export function isTrimmable(symbol: Symbol): boolean {
-		if (LocalSymbol.is(symbol)) {
-			return LocalSymbol.isTrimmable(symbol)
-		}
-
-		return !symbol.contributions.length
-			&& !SymbolUsageTypes.some(type => symbol.usages[type]?.length)
+		return (symbol.isLocal || !symbol.contributions.length)
+			&& !hasUsages(symbol.usages)
 			&& !Object.keys(symbol.members ?? {}).length
 	}
 
-	/** @returns All recorded usage locations, ignoring the reader's visibility. */
-	export function getUsages(symbol: Symbol): SymbolUsages {
-		return symbol.isLocal ? symbol : symbol.usages
-	}
-
 	export function getActiveUsages(symbol: Symbol): SymbolUsages {
-		return symbol.isLocal ? symbol : activeUsages(symbol)
+		return symbol.isLocal ? symbol.usages : activeUsages(symbol)
 	}
 
 	export function isFromFile(symbol: Symbol | undefined): boolean {
@@ -104,14 +125,14 @@ export namespace SymbolUtil {
 
 	function locationsFor(
 		symbol: DeepReadonly<Symbol | SymbolView> | undefined,
-	): DeepReadonly<Partial<Record<SymbolUsageType, SymbolLocation[]>>> {
+	): SymbolUsages {
 		if (!symbol) {
 			return {}
 		}
-		if ('symbol' in symbol || symbol.isLocal) {
+		if ('symbol' in symbol) {
 			return symbol
 		}
-		return resolveSymbol(symbol as Symbol, undefined) ?? {}
+		return symbol.isLocal ? symbol.usages : resolveSymbol(symbol, undefined) ?? {}
 	}
 
 	/**
@@ -201,28 +222,14 @@ export namespace SymbolUtil {
 		symbol: Symbol,
 		fn: (data: { type: SymbolUsageType; location: SymbolLocation }) => unknown,
 	): void {
-		const usages = getUsages(symbol)
 		for (const type of SymbolUsageTypes) {
-			usages[type]?.forEach(location => fn({ type, location }))
+			symbol.usages[type]?.forEach(location => fn({ type, location }))
 		}
 	}
 
 	/** Lookup context-independent data */
 	export function getCanonicalData(symbol: DeepReadonly<Symbol> | undefined): unknown {
 		return canonicalContribution(symbol)?.data
-	}
-
-	function canonicalContribution(symbol: DeepReadonly<Symbol> | undefined) {
-		if (!symbol || symbol.isLocal) {
-			return undefined
-		}
-		const first = symbol.contributions[0]
-		if (symbol.contributions.length <= 1) {
-			return first?.access.some(a => a.visibility === SymbolVisibility.Public)
-				? first
-				: undefined
-		}
-		return getSymbolResolution(symbol as GlobalSymbol).publicContribution
 	}
 }
 
@@ -276,33 +283,13 @@ export namespace SymbolFormatter {
 				+ ` {${symbol.category}${symbol.subcategory ? ` (${symbol.subcategory})` : ''}}`,
 		)
 
-		if (!symbol.isLocal) {
-			for (const key of ['contributions', 'usages'] as const) {
-				if (Object.keys(symbol[key]).length) {
-					const value = key === 'usages' ? storeUsages(symbol.usages) : symbol.contributions
-					ans.push(
-						IndentChar + key + ': ' + JSON.stringify(value, bigintJsonNumberReplacer),
-					)
-				}
+		for (const key of ['contributions', 'usages'] as const) {
+			if (Object.keys(symbol[key]).length) {
+				const value = key === 'usages' ? storeUsages(symbol.usages) : symbol.contributions
+				ans.push(
+					IndentChar + key + ': ' + JSON.stringify(value, bigintJsonNumberReplacer),
+				)
 			}
-		}
-		if (LocalSymbol.is(symbol)) {
-			if (symbol.data !== undefined) {
-				ans.push(`${IndentChar}data: ${JSON.stringify(symbol.data, bigintJsonNumberReplacer)}`)
-			}
-			if (symbol.desc !== undefined) {
-				ans.push(`${IndentChar}desc: ${JSON.stringify(symbol.desc)}`)
-			}
-			for (const type of SymbolUsageTypes) {
-				if (symbol[type]?.length) {
-					ans.push(
-						`${IndentChar}${type}: ${JSON.stringify(symbol[type], bigintJsonNumberReplacer)}`,
-					)
-				}
-			}
-		}
-		if (symbol.isLocal && symbol.relations) {
-			ans.push(`${IndentChar}relations: ${JSON.stringify(symbol.relations)}`)
 		}
 		if (symbol.members) {
 			ans.push(

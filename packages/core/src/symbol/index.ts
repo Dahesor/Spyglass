@@ -44,7 +44,7 @@ export {
 	type SymbolMetadata,
 	SymbolPath,
 	SymbolPathCollector,
-	SymbolSource,
+	SymbolSourceType,
 	SymbolTable,
 	type SymbolUsageMetadata,
 	type SymbolUsages,

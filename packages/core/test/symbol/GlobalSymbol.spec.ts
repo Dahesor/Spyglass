@@ -11,7 +11,7 @@ describe('GlobalSymbol', () => {
 		node.locals = LocalSymbol.createTable()
 		const proxy = StateProxy.create(node)
 		LocalSymbol.queryInsideScope(util, { doc, node: proxy }, 1, 'function', 'demo:test').enter({
-			data: { data: { target: 'demo:target' } },
+			contribution: { data: { target: 'demo:target' } },
 			usage: { type: 'declaration' },
 		})
 		const secondProxy = StateProxy.create(node)
@@ -19,7 +19,7 @@ describe('GlobalSymbol', () => {
 			usage: { type: 'reference' },
 		})
 		const symbol = node.locals!.function!['demo:test']
-		t.assert.deepEqual(symbol.data, { target: 'demo:target' })
+		t.assert.deepEqual(symbol.contributions[0].data, { target: 'demo:target' })
 		t.assert.equal(util.viewFromContext(symbol, doc.uri)?.reference?.length, 1)
 		t.assert.equal(util.storage.global.function, undefined)
 	})

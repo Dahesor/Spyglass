@@ -5,12 +5,12 @@ import {
 	Range,
 	StateProxy,
 	SymbolService,
-	SymbolSource,
+	SymbolSourceType,
 	SymbolStorage,
 	SymbolUtil,
 	SymbolVisibility,
 } from '../../lib/index.js'
-import type { AstNode, SymbolLookupResult } from '../../lib/index.js'
+import type { AstNode, SymbolContributionInput, SymbolLookupResult } from '../../lib/index.js'
 import { lookupSymbolInTable } from '../../lib/symbol/Symbol.js'
 
 function setup() {
@@ -33,8 +33,8 @@ describe('LocalSymbol', () => {
 	it('accepts a subcategory from a reference and keeps it when omitted', t => {
 		const { util, doc, child } = setup()
 		const query = LocalSymbol.queryInsideScope(util, { doc, node: child }, 0, 'test', 'item')
-		query.enter({ data: { subcategory: 'kind' }, usage: { type: 'reference' } })
-		query.enter({ data: { subcategory: undefined }, usage: { type: 'definition' } })
+		query.enter({ subcategory: 'kind', usage: { type: 'reference' } })
+		query.enter({ subcategory: undefined, usage: { type: 'definition' } })
 		t.assert.equal(query.symbol?.subcategory, 'kind')
 		t.assert.equal(query.symbolView?.subcategory, 'kind')
 	})
@@ -43,8 +43,8 @@ describe('LocalSymbol', () => {
 		const { util, doc, child, block } = setup()
 		const ctx = { doc, node: child }
 		const definition = { usage: { type: 'definition' } } as const
-		util.query(doc, 'test', 'A').enter(definition)
-		util.query(doc, 'test', 'A', 'x').enter(definition)
+		util.query(doc, 'test', 'A').enter({ contribution: {}, ...definition })
+		util.query(doc, 'test', 'A', 'x').enter({ contribution: {}, ...definition })
 		LocalSymbol.queryInsideScope(util, ctx, 0, 'test', 'A').enter(definition)
 		const parent = util.query(ctx, 'test', 'A')
 		const childQuery = util.query(ctx, 'test', 'A', 'x')
@@ -52,7 +52,7 @@ describe('LocalSymbol', () => {
 		parent.member('x', member => t.assert.equal(member.symbol, undefined))
 		t.assert.deepEqual(Object.keys(parent.visibleMembers), [])
 		t.assert.deepEqual(Object.keys(util.getScopedSymbols('test', ctx, ['A'])), [])
-		childQuery.enter({ data: { desc: 'local member' }, ...definition })
+		childQuery.enter({ contribution: { desc: 'local member' }, ...definition })
 		t.assert.equal(childQuery.symbol, block.locals!['test']!['A'].members?.['x'])
 		t.assert.equal(childQuery.symbol?.isLocal, true)
 		parent.member('x', member => t.assert.equal(member.symbolView?.desc, 'local member'))
@@ -81,7 +81,7 @@ describe('LocalSymbol', () => {
 			usage: { type: 'definition' },
 		})
 		query.enter({ usage: { type: 'reference' } })
-		delayed.query(doc, 'test', 'Q').enter({ usage: { type: 'definition' } })
+		delayed.query(doc, 'test', 'Q').enter({ contribution: {}, usage: { type: 'definition' } })
 		t.assert.equal(query.symbol, undefined)
 		delayed.applyDelayedEdits()
 		t.assert.equal(query.symbolView?.reference?.length, 1)
@@ -89,11 +89,29 @@ describe('LocalSymbol', () => {
 		t.assert.equal(util.query(doc, 'test', 'Q').symbolView?.reference, undefined)
 	})
 
+	it('applies shared metadata locally when delayed lexical writes are shadowed', t => {
+		const { util, doc, child } = setup()
+		const ctx = { doc, node: child }
+		const delayed = util.cloneDelayed()
+		const query = delayed.query(ctx, 'test', 'name')
+		LocalSymbol.queryInsideScope(delayed, ctx, 0, 'test', 'name').enter({})
+		query.enter({
+			subcategory: 'kind',
+			contribution: { desc: 'local' },
+			usage: { type: 'definition' },
+		})
+		delayed.applyDelayedEdits()
+		t.assert.equal(query.symbolView?.desc, 'local')
+		t.assert.equal(query.symbolView?.subcategory, 'kind')
+		t.assert.equal(query.symbolView?.definition?.length, 1)
+		t.assert.equal(util.storage.global['test'], undefined)
+	})
+
 	it('keeps local metadata when a partial clear leaves only references', t => {
 		const { util, doc, child, file } = setup()
 		const ctx = { doc, node: child }
 		LocalSymbol.queryInsideScope(util, ctx, 0, 'test', 'D').enter({
-			data: { desc: 'local', data: 'value', deprecated: true },
+			contribution: { desc: 'local', data: 'value', deprecated: true },
 			usage: { type: 'definition' },
 		})
 		const query = util.query(ctx, 'test', 'D')
@@ -110,10 +128,11 @@ describe('LocalSymbol', () => {
 
 	it('keeps a restricted view meaningful through copying and proxying', t => {
 		const { util, doc } = setup()
-		const query = util.query(doc, 'test', 'private').enterContribution('private', {
-			data: {
+		const query = util.query(doc, 'test', 'private').enter({
+			contribution: {
+				identifier: 'private',
 				access: [{ visibility: SymbolVisibility.Private, visibleWithin: [{ glob: doc.uri }] }],
-				source: SymbolSource.Regular,
+				sourceType: SymbolSourceType.Regular,
 			},
 			usage: { type: 'definition' },
 		})
@@ -121,7 +140,7 @@ describe('LocalSymbol', () => {
 		t.assert.equal(view.symbol, query.symbol)
 		t.assert.equal(SymbolUtil.isDefined({ ...view }), true)
 		t.assert.equal(SymbolUtil.isDefined(StateProxy.create(view)), true)
-		query.member('x', q => q.enter({ usage: { type: 'definition' } }))
+		query.member('x', q => q.enter({ contribution: {}, usage: { type: 'definition' } }))
 		t.assert.equal(util.query('file:///outside', 'test', 'private', 'x').symbol, undefined)
 		t.assert.equal(
 			util.viewFromContext(query.symbol!.members!['x'], 'file:///outside'),
@@ -132,7 +151,7 @@ describe('LocalSymbol', () => {
 	it('merges local and global names without inheriting prototype properties', (t: TestContext) => {
 		const { util, doc, child, file } = setup()
 		const usage = { type: 'definition' } as const
-		const global = util.query(doc, 'constructor', 'toString').enter({ usage })
+		const global = util.query(doc, 'constructor', 'toString').enter({ contribution: {}, usage })
 		const local = util.queryInTable(
 			{ kind: 'local', table: file.locals! },
 			doc,
@@ -161,10 +180,10 @@ describe('LocalSymbol', () => {
 		)
 		const global = util.queryInTable({ kind: 'global' }, doc, 'test', 'x')
 		local.enter({ usage: { type: 'definition' } })
-		global.enter({ usage: { type: 'definition' } })
+		global.enter({ contribution: {}, usage: { type: 'definition' } })
 		t.assert.equal(LocalSymbol.is(local.symbol), true)
 		t.assert.equal(LocalSymbol.is(global.symbol), false)
-		t.assert.equal(global.symbol, util.lookup('test', ['x']).symbol)
+		t.assert.equal(global.symbol, util.storage.lookup('test', ['x']).symbol)
 		t.assert.equal(local.symbolView?.definition?.length, 1)
 		t.assert.equal(global.symbolView?.definition?.length, 1)
 	})
@@ -172,13 +191,13 @@ describe('LocalSymbol', () => {
 	it('keeps same-named global, file and block symbols independent', t => {
 		const { util: service, doc, file, block, child } = setup()
 		service.query(doc, 'test', 'name').enter({
-			data: { desc: 'global' },
+			contribution: { desc: 'global' },
 			usage: { type: 'definition' },
 		})
 		LocalSymbol.queryInsideScope(service, { doc, node: child }, 1, 'test', 'name')
-			.enter({ data: { desc: 'file' }, usage: { type: 'definition' } })
+			.enter({ contribution: { desc: 'file' }, usage: { type: 'definition' } })
 		LocalSymbol.queryInsideScope(service, { doc, node: child }, 0, 'test', 'name')
-			.enter({ data: { desc: 'block' }, usage: { type: 'definition' } })
+			.enter({ contribution: { desc: 'block' }, usage: { type: 'definition' } })
 		t.assert.equal(service.query(doc, 'test', 'name').symbolView?.desc, 'global')
 		t.assert.equal(
 			service.query({ doc, node: file }, 'test', 'name').symbolView?.desc,
@@ -196,14 +215,17 @@ describe('LocalSymbol', () => {
 	})
 	it('falls back to global lookup and does not expose locals from another file', t => {
 		const { util: service, doc, child } = setup()
-		service.query(doc, 'test', 'global').enter({ usage: { type: 'definition' } })
+		service.query(doc, 'test', 'global').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
 		LocalSymbol.queryInsideScope(service, { doc, node: child }, 1, 'test', 'local')
 			.enter({ usage: { type: 'definition' } })
 		t.assert.equal(
 			service.query({ doc, node: child }, 'test', 'global').heyGimmeDaSymbol(),
 			service.storage.global['test']!['global'],
 		)
-		t.assert.equal(service.lookup('test', ['local']).symbol, undefined)
+		t.assert.equal(service.storage.lookup('test', ['local']).symbol, undefined)
 		t.assert.equal(
 			service.query({ doc, node: setup().child }, 'test', 'local').symbolView,
 			undefined,
@@ -211,25 +233,25 @@ describe('LocalSymbol', () => {
 	})
 	it('clears local contributions separately from global contributions', t => {
 		const { util: service, doc, file, child } = setup()
-		service.query(doc, 'test', 'name').enter({ usage: { type: 'definition' } })
+		service.query(doc, 'test', 'name').enter({ contribution: {}, usage: { type: 'definition' } })
 		LocalSymbol.queryInsideScope(service, { doc, node: child }, 1, 'test', 'name')
 			.enter({ usage: { type: 'definition' } })
 		service.clear({ uri: doc.uri })
-		t.assert.equal(service.lookup('test', ['name']).symbol, undefined)
+		t.assert.equal(service.storage.lookup('test', ['name']).symbol, undefined)
 		t.assert.notEqual(lookup(child, 'test', ['name'])?.symbol, undefined)
-		service.query(doc, 'test', 'name').enter({ usage: { type: 'definition' } })
+		service.query(doc, 'test', 'name').enter({ contribution: {}, usage: { type: 'definition' } })
 		LocalSymbol.clear(service, file, { uri: doc.uri })
 		t.assert.equal(lookup(child, 'test', ['name']), undefined)
-		t.assert.notEqual(service.lookup('test', ['name']).symbol, undefined)
+		t.assert.notEqual(service.storage.lookup('test', ['name']).symbol, undefined)
 		service.clear({ uri: doc.uri })
-		t.assert.equal(service.lookup('test', ['name']).symbol, undefined)
+		t.assert.equal(service.storage.lookup('test', ['name']).symbol, undefined)
 	})
 	it('keeps delayed local and member writes in the selected local table', t => {
 		const { util, doc, file, child } = setup()
 		const delayed = util.cloneDelayed()
 		LocalSymbol.queryInsideScope(delayed, { doc, node: child }, 1, 'mcdoc', 'Type')
 			.enter({
-				data: { desc: 'local type' },
+				contribution: { desc: 'local type' },
 				usage: { type: 'definition' },
 			})
 		t.assert.equal(file.locals!.mcdoc?.['Type'], undefined)
@@ -238,7 +260,7 @@ describe('LocalSymbol', () => {
 			'member',
 			query =>
 				query.enter({
-					data: { desc: 'local member' },
+					contribution: { desc: 'local member' },
 					usage: { type: 'definition' },
 				}),
 		)
@@ -248,23 +270,31 @@ describe('LocalSymbol', () => {
 		if (!LocalSymbol.is(symbol)) {
 			throw new Error('Expected local symbol')
 		}
-		t.assert.equal(symbol.desc, 'local type')
-		t.assert.equal(symbol.definition?.length, 1)
+		t.assert.equal(symbol.contributions[0].desc, 'local type')
+		t.assert.equal(symbol.usages.definition?.length, 1)
 		t.assert.equal(util.storage.global.mcdoc, undefined)
 	})
-	it('rejects contribution writes to a local table', t => {
-		const { util, doc, file, child } = setup()
-		t.assert.throws(() =>
-			LocalSymbol.queryInsideScope(util, { doc, node: child }, 1, 'test', 'name')
-				.enterContribution('regular', {
-					data: {
-						access: [{ visibility: SymbolVisibility.Public }],
-						source: SymbolSource.Regular,
-					},
-				})
-		)
-		t.assert.equal(file.locals!['test']?.['name'], undefined)
+	it('merges local metadata into one contribution and binds its usage node', t => {
+		const { util, doc, child } = setup()
+		const query = LocalSymbol.queryInsideScope(util, { doc, node: child }, 1, 'test', 'name')
+		const metadata = { desc: 'first', data: 0, deprecated: true }
+		query.enter({
+			contribution: metadata,
+			usage: { type: 'declaration', node: child },
+		}).enter({ contribution: {} })
+		t.assert.equal(child.symbol, query.symbol)
+		t.assert.equal(query.symbol?.isLocal, true)
+		t.assert.deepEqual(query.symbol?.contributions, [metadata])
+		t.assert.equal(query.symbolView?.desc, 'first')
+		query.enter({ contribution: { desc: undefined, deprecated: false } })
+		t.assert.equal(query.symbol?.contributions.length, 1)
+		t.assert.equal(query.symbolView?.desc, undefined)
+		t.assert.equal(query.symbolView?.deprecated, false)
+		t.assert.equal(query.symbolView?.data, 0)
+		t.assert.equal(query.symbolView?.declaration?.length, 1)
+		t.assert.equal(util.storage.global['test'], undefined)
 	})
+
 	it('delays local clearing without losing queued cleanup', t => {
 		const { util, doc, file, child } = setup()
 		LocalSymbol.queryInsideScope(util, { doc, node: child }, 1, 'test', 'name')

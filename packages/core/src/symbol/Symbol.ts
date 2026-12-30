@@ -350,9 +350,9 @@ export const enum SymbolAccessType {
 	Write,
 }
 
-/** Contribution sources in descending priority order.*/
-export enum SymbolSource {
-	/** Explicitly declared through {@link SymbolQuery.declare} */
+//  In descending priority order
+export enum SymbolSourceType {
+	/** Explicitly declared */
 	Explicit,
 	/** Contributed through ordinary symbol binding. (default) */
 	Regular,
@@ -430,6 +430,9 @@ export class SymbolPathCollector {
 }
 
 export interface SymbolMetadata {
+	/** Description of the symbol. */
+	desc?: string
+	deprecated?: boolean
 	/**
 	 * Custom information about this symbol that cannot be expressed by other fields.
 	 */
@@ -443,16 +446,13 @@ export interface SymbolMetadata {
 /** A source of metadata. */
 export interface SymbolContribution extends DeepReadonly<SymbolMetadata> {
 	readonly identifier: string
-	readonly source: SymbolSource
+	readonly source: SymbolSourceType
 	readonly origin: { readonly uri: string; readonly contributor?: string }
 	readonly importedFrom?: string
 	/** At least one policy, with one entry per visibility. Matching any policy grants access. */
 	readonly access: DeepReadonly<SymbolAccessList>
 	/** Higher levels take precedence at equal visibility. Defaults to 0. */
 	readonly overrideLevel?: number
-	/** Description of the symbol. */
-	readonly desc?: string
-	readonly deprecated?: boolean
 }
 
 /** Visibility rules. Different checks are ANDed together within a single rule */
@@ -505,6 +505,9 @@ export interface SymbolBase<S extends Symbol = Symbol, M extends SymbolMap<S> = 
 	 */
 	parentSymbol?: S
 	path: readonly string[]
+	readonly contributions: readonly DeepReadonly<SymbolMetadata>[]
+	/** All recorded locations, before applying visibility and ownership rules. */
+	readonly usages: SymbolUsages
 }
 
 /** @internal Writable during table construction and inside SymbolStorage. */
@@ -523,49 +526,33 @@ export interface SymbolView
 	readonly symbol: Symbol
 	readonly identifier: string
 	readonly subcategory?: string
-	readonly deprecated?: boolean
-	readonly desc?: string
 }
 
-export interface SymbolLookupResult {
+export interface SymbolLookupResult<S extends Symbol = Symbol> {
 	/**
 	 * The {@link SymbolMap} that contains the symbol. If `symbol` is `undefined`, this property will be the map that could
 	 * potentially store the symbol if it's ever created. `undefined` if no such map exists.
 	 */
-	parentMap:
-		| SymbolMap
-		| undefined
+	parentMap: SymbolMap<S> | undefined
 	/**
 	 * The {@link Symbol} of which `symbol` is a member. If `symbol` is `undefined`, this property will be the symbol that could
 	 * potentially store the symbol as a member if it's ever created. `undefined` if no such symbol exists.
 	 */
-	parentSymbol:
-		| Symbol
-		| undefined
+	parentSymbol: S | undefined
 	/**
 	 * The {@link Symbol} corresponding to the `path`. `undefined` if no such symbol exists.
 	 */
-	symbol: Symbol | undefined
+	symbol: S | undefined
 }
 
-export function lookupSymbolInTable(
-	table: SymbolTable,
-	category: AllCategory,
-	path: readonly string[],
-): SymbolLookupResult
-export function lookupSymbolInTable(
-	table: SymbolTable,
+export function lookupSymbolInTable<S extends Symbol & { members?: SymbolMap<S> }>(
+	table: SymbolTable<S>,
 	category: string,
 	path: readonly string[],
-): SymbolLookupResult
-export function lookupSymbolInTable(
-	table: SymbolTable,
-	category: string,
-	path: readonly string[],
-): SymbolLookupResult {
-	let parentMap: SymbolMap | undefined = table[category]
-	let parentSymbol: Symbol | undefined
-	let symbol: Symbol | undefined
+): SymbolLookupResult<S> {
+	let parentMap: SymbolMap<S> | undefined = table[category]
+	let parentSymbol: S | undefined
+	let symbol: S | undefined
 	for (let i = 0; i < path.length; i++) {
 		symbol = parentMap?.[path[i]]
 		if (!symbol) {

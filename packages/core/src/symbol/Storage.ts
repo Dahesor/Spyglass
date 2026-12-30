@@ -12,6 +12,7 @@ import type {
 	Symbol,
 	SymbolContribution,
 	SymbolLocation,
+	SymbolLookupResult,
 	SymbolMap,
 	SymbolUsageType,
 	UnlinkedSymbolMap,
@@ -23,15 +24,16 @@ import {
 	lookupSymbolInTable,
 	McdocCategories,
 	SymbolPath,
-	SymbolSource,
+	SymbolSourceType,
 	SymbolTable,
 	SymbolUsageTypes,
 	SymbolVisibility,
 } from './Symbol.js'
-import { createLocation, getWriteTarget, SymbolUtil } from './util.js'
+import { createLocation, getWriteTarget, removeUsages, SymbolUtil } from './util.js'
 import { prepareContribution } from './util/contribution.js'
 import { cloneMetadata, linkOwned } from './util/link.js'
 import {
+	appendUsage,
 	getInternalMetadata,
 	hasDetachedUsages,
 	refreshDetachedUsages,
@@ -96,7 +98,14 @@ export class SymbolStorage {
 		return symbol.parentMap === this.global[symbol.category]
 	}
 
-	/** Create or amend a global symbol*/
+	/**
+	 * Look up a global symbol and its parent without checking visibility.
+	 */
+	lookup(category: string, path: readonly string[]): SymbolLookupResult<GlobalSymbol> {
+		return lookupSymbolInTable(this.global, category, path)
+	}
+
+	/** Create or amend a global symbol. */
 	enter(
 		category: string,
 		path: readonly string[],
@@ -104,6 +113,9 @@ export class SymbolStorage {
 		doc: TextDocument | string,
 		contributor?: string,
 	): GlobalSymbol {
+		if ('data' in addition && addition.data !== undefined) {
+			throw new Error('Use contribution to write global symbol metadata.')
+		}
 		const { map, parentSymbol, identifier } = getWriteTarget(this.#table, category, path)
 		const existing = map[identifier]
 		const symbol: MutableGlobalSymbol = existing ?? {
@@ -115,12 +127,12 @@ export class SymbolStorage {
 			usages: {},
 			...(parentSymbol ? { parentSymbol } : {}),
 		}
-		const prepared = addition.data || addition.usage
-			? prepareContribution(symbol, addition, SymbolUtil.toUri(doc), contributor)
+		const prepared = addition.contribution
+			? prepareContribution(symbol, addition.contribution, SymbolUtil.toUri(doc), contributor)
 			: undefined
 		const location: SymbolLocation | undefined = addition.usage
 			&& createLocation(doc, addition.usage, contributor)
-		const subcategory = addition.data?.subcategory
+		const subcategory = addition.subcategory
 		if (subcategory !== undefined && subcategory !== symbol.subcategory) {
 			symbol.subcategory = subcategory
 			if (!prepared) {
@@ -159,7 +171,7 @@ export class SymbolStorage {
 	}
 
 	#append(symbol: MutableGlobalSymbol, type: SymbolUsageType, location: SymbolLocation): void {
-		;(symbol.usages[type] ??= []).push(location)
+		appendUsage(symbol.usages, type, location)
 		this.indexLocation(symbol, location)
 		if (resolutionCache.get(symbol)?.needsFallbackCheck(type, location)) {
 			resolutionCache.delete(symbol)
@@ -173,16 +185,10 @@ export class SymbolStorage {
 		resolutionCache.delete(symbol)
 	}
 
-	#lookup(category: string, path: readonly string[]): MutableGlobalSymbol | undefined {
-		return lookupSymbolInTable(this.#table, category, path).symbol as
-			| MutableGlobalSymbol
-			| undefined
-	}
-
 	clear({ uri, contributor, predicate }: SymbolClearOptions): void {
 		for (const key of this.getPaths(uri, contributor)) {
 			const { category, path } = SymbolPath.fromString(key)
-			const symbol = this.#lookup(category, path)
+			const { symbol } = lookupSymbolInTable(this.#table, category, path)
 			if (symbol) {
 				this.#removeLocations(symbol, entry =>
 					(uri === undefined || entry.location.uri === uri)
@@ -197,7 +203,7 @@ export class SymbolStorage {
 	}
 
 	removeLocations(raw: GlobalSymbol, predicate: (entry: SymbolLocationEntry) => boolean): void {
-		const symbol = this.#lookup(raw.category, raw.path)
+		const { symbol } = lookupSymbolInTable(this.#table, raw.category, raw.path)
 		if (!symbol || symbol !== StateProxy.dereference(raw)) {
 			throw new Error('Cannot remove locations from a symbol outside this storage.')
 		}
@@ -209,25 +215,7 @@ export class SymbolStorage {
 		predicate: (entry: SymbolLocationEntry) => boolean,
 		removeLinked: boolean,
 	): void {
-
-		const removedLocations: SymbolLocation[] = []
-		const replacements: MutableSymbolUsages = {}
-		for (const type of SymbolUsageTypes) {
-			const locations = symbol.usages[type]
-			if (!locations) {
-				continue
-			}
-			const retained = locations.filter(location => {
-				if (!predicate({ location, symbol, type })) {
-					return true
-				}
-				removedLocations.push(location)
-				return false
-			})
-			if (retained.length !== locations.length) {
-				replacements[type] = retained
-			}
-		}
+		const removedLocations = removeUsages(symbol, predicate)
 		if (!removedLocations.length) {
 			return
 		}
@@ -237,14 +225,6 @@ export class SymbolStorage {
 			const id = removed && getInternalMetadata(location)?.contributionId
 			if (id !== undefined) {
 				removed?.add(id)
-			}
-		}
-		for (const type of SymbolUsageTypes) {
-			const retained = replacements[type]
-			if (retained?.length) {
-				symbol.usages[type] = retained
-			} else if (retained) {
-				delete symbol.usages[type]
 			}
 		}
 		if (removed?.size) {
@@ -355,27 +335,14 @@ export class SymbolStorage {
 				const matches = (c: SymbolContribution) =>
 					c.importedFrom === undefined && c.origin.uri === key
 					&& (contributor === undefined || c.origin.contributor === contributor)
-				if (!symbol.contributions.some(matches)) {
-					continue
-				}
-				symbol.contributions = symbol.contributions.filter(c => !matches(c))
-				this.recordContributionRemoved(symbol, key)
-				onSymbolChanged(symbol, 'contributionsRemoved')
-				this.markForTrim(symbol)
+				this.#removeContributions(symbol, matches)
 			}
-		}
-	}
-
-	/** Mark a symbol as a candidate for trimming. */
-	markForTrim(symbol: Symbol): void {
-		if (this.owns(symbol)) {
-			this.#trimCandidates.add(SymbolPath.toString(symbol))
 		}
 	}
 
 	/** Remove unused candidates in #trimCandidates */
 	trim(): void {
-		const trimSymbol = (symbol: Symbol | undefined): void => {
+		const trimSymbol = (symbol: MutableGlobalSymbol | undefined): void => {
 			if (symbol && SymbolUtil.isTrimmable(symbol)) {
 				delete symbol.parentMap[symbol.identifier]
 				this.#trimCandidates.delete(SymbolPath.toString(symbol))
@@ -385,22 +352,7 @@ export class SymbolStorage {
 		for (const key of this.#trimCandidates) {
 			this.#trimCandidates.delete(key)
 			const path = SymbolPath.fromString(key)
-			trimSymbol(SymbolUtil.lookupInTable(this.global, path.category, path.path).symbol)
-		}
-	}
-
-	/** Record an added global usage location.*/
-	recordLocationAdded(symbol: Symbol, location: SymbolLocation): void {
-		if (this.owns(symbol)) {
-			this.indexLocation(symbol, location)
-		}
-	}
-
-	/** Remove a global usage location and schedule its symbol for trimming. */
-	recordLocationRemoved(symbol: Symbol, location: SymbolLocation): void {
-		if (this.owns(symbol)) {
-			this.unindexLocation(symbol, location)
-			this.#trimCandidates.add(SymbolPath.toString(symbol))
+			trimSymbol(lookupSymbolInTable(this.#table, path.category, path.path).symbol)
 		}
 	}
 
@@ -409,31 +361,32 @@ export class SymbolStorage {
 		this.#usagesByContributor.clear()
 		this.#contributionsByUri.clear()
 		this.#trimCandidates.clear()
-		SymbolUtil.forEachSymbol(this.global, symbol => this.indexSymbol(symbol))
+		SymbolUtil.forEachSymbol(this.#table, symbol => this.indexSymbol(symbol))
 	}
 
 	createView(uri: string): SymbolStorage {
-		const view = new SymbolStorage({}, this.resolveResourceLocation)
+		const view = new SymbolStorage(undefined, this.resolveResourceLocation)
 		for (const [category, source] of Object.entries(this.global)) {
 			if (source) {
 				const map = createViewMap(source, symbol => view.indexSymbol(symbol))
-				put(view.#table, category, map)
+				view.#table[category] = map
 			}
 		}
 		for (const symbol of this.getContributedSymbols(uri)) {
-			lookupSymbolInTable(view.global, symbol.category, symbol.path)
+			view.lookup(symbol.category, symbol.path)
 		}
 		for (const key of this.getPaths(uri)) {
 			const { category, path } = SymbolPath.fromString(key)
-			lookupSymbolInTable(view.global, category, path)
+			view.lookup(category, path)
 		}
 		return view
 	}
 
 	createDependencyStorage(): SymbolStorage {
-		const dependency = new SymbolStorage({}, this.resolveResourceLocation)
+		const dependency = new SymbolStorage(undefined, this.resolveResourceLocation)
 		for (const category of McdocCategories) {
-			dependency.global[category] = this.global[category] ??= {}
+			const shared = this.#table[category] ??= createSymbolMap<MutableGlobalSymbol>()
+			dependency.#table[category] = shared
 		}
 		return dependency
 	}
@@ -494,7 +447,7 @@ export class SymbolStorage {
 				...contribution,
 				identifier,
 				importedFrom: checksum,
-				source: contribution?.source ?? SymbolSource.Regular,
+				source: contribution?.source ?? SymbolSourceType.Regular,
 				origin: { uri: source.uri, contributor: source.contributor },
 				access: [contribution?.access.find(a => a.visibility === visibility) ?? access],
 			})
@@ -550,10 +503,11 @@ export class SymbolStorage {
 				const publicOnly = !resolution
 					|| (importedTargets.length === 1 && publicBinding
 						&& targets.get(publicBinding) === importedTargets[0])
-				;(usages[type] ??= []).push(storeLocation(location, {
+				const stored = storeLocation(location, {
 					importedFrom: checksum,
 					...(publicOnly ? {} : { importedTargets }),
-				}))
+				})
+				appendUsage(usages, type, stored)
 			}
 		}
 		return { subcategory: symbol.subcategory, contributions, usages }
@@ -597,7 +551,7 @@ export class SymbolStorage {
 	private indexSymbol(symbol: MutableGlobalSymbol): void {
 		this.#invalidate(symbol)
 		for (const contribution of symbol.contributions) {
-			this.#indexContribution(symbol, contribution)
+			this.indexContribution(symbol, contribution)
 		}
 		this.#trimCandidates.add(SymbolPath.toString(symbol))
 		SymbolUtil.forEachLocationOfSymbol(symbol, ({ location }) => {
@@ -611,47 +565,50 @@ function createViewMap(
 	indexSymbol: (symbol: MutableGlobalSymbol) => void,
 ): MutableGlobalMap {
 	const deleted = new Set<string | symbol>()
-	const map: MutableGlobalMap = new Proxy<MutableGlobalMap>(Object.create(null), {
-		get(target, key, receiver) {
-			if (
-				typeof key !== 'string' || Object.hasOwn(target, key) || deleted.has(key)
-				|| !Object.hasOwn(source, key)
-			) {
-				return Reflect.get(target, key, receiver)
-			}
-			const copied = SymbolTable.copyForView(source[key]) as MutableGlobalMap
-			const symbol = target[key] = copied[key]
-			symbol.parentMap = map
-			SymbolUtil.forEachSymbolInMap(copied, indexSymbol)
-			return symbol
+	const map: MutableGlobalMap = new Proxy<MutableGlobalMap>(
+		createSymbolMap<MutableGlobalSymbol>(),
+		{
+			get(target, key, receiver) {
+				if (
+					typeof key !== 'string' || Object.hasOwn(target, key) || deleted.has(key)
+					|| !Object.hasOwn(source, key)
+				) {
+					return Reflect.get(target, key, receiver)
+				}
+				const copied = SymbolTable.copyForView(source[key]) as MutableGlobalMap
+				const symbol = target[key] = copied[key]
+				symbol.parentMap = map
+				SymbolUtil.forEachSymbolInMap(copied, indexSymbol)
+				return symbol
+			},
+			set: (target, key, value) => Reflect.set(target, key, value),
+			has: (target, key) =>
+				Reflect.has(target, key) || !deleted.has(key) && Reflect.has(source, key),
+			ownKeys: target => [
+				...new Set([
+					...Reflect.ownKeys(source).filter(key => !deleted.has(key)),
+					...Reflect.ownKeys(target),
+				]),
+			],
+			getOwnPropertyDescriptor(target, key) {
+				const descriptor = Reflect.getOwnPropertyDescriptor(target, key)
+				if (descriptor || deleted.has(key) || !Object.hasOwn(source, key)) {
+					return descriptor
+				}
+				return {
+					configurable: true,
+					enumerable: true,
+					get: () => Reflect.get(map, key),
+					set: (value: unknown) => {
+						Reflect.set(map, key, value)
+					},
+				}
+			},
+			deleteProperty(target, key) {
+				deleted.add(key)
+				return Reflect.deleteProperty(target, key)
+			},
 		},
-		set: (target, key, value) => Reflect.set(target, key, value),
-		has: (target, key) =>
-			Reflect.has(target, key) || !deleted.has(key) && Reflect.has(source, key),
-		ownKeys: target => [
-			...new Set([
-				...Reflect.ownKeys(source).filter(key => !deleted.has(key)),
-				...Reflect.ownKeys(target),
-			]),
-		],
-		getOwnPropertyDescriptor(target, key) {
-			const own = Reflect.getOwnPropertyDescriptor(target, key)
-			if (own || deleted.has(key) || !Object.hasOwn(source, key)) {
-				return own
-			}
-			return {
-				configurable: true,
-				enumerable: true,
-				get: () => Reflect.get(map, key),
-				set: (value: unknown) => {
-					Reflect.set(map, key, value)
-				},
-			}
-		},
-		deleteProperty(target, key) {
-			deleted.add(key)
-			return Reflect.deleteProperty(target, key)
-		},
-	})
+	)
 	return map
 }

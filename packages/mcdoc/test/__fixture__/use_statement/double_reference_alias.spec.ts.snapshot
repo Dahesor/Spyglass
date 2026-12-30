@@ -468,47 +468,53 @@ exports[`mcdoc __fixture__ > use statement/double reference alias 1`] = `
             "path": [
               "::test::Used1"
             ],
-            "data": {
-              "target": [
-                "test",
-                "Used0"
+            "contributions": [
+              {
+                "data": {
+                  "target": [
+                    "test",
+                    "Used0"
+                  ]
+                }
+              }
+            ],
+            "usages": {
+              "definition": [
+                {
+                  "uri": "file:///test.mcdoc",
+                  "range": {
+                    "start": 37,
+                    "end": 42
+                  },
+                  "posRange": {
+                    "start": {
+                      "line": 1,
+                      "character": 21
+                    },
+                    "end": {
+                      "line": 1,
+                      "character": 26
+                    }
+                  },
+                  "fullRange": {
+                    "start": 16,
+                    "end": 43
+                  },
+                  "fullPosRange": {
+                    "start": {
+                      "line": 1,
+                      "character": 0
+                    },
+                    "end": {
+                      "line": 2,
+                      "character": 0
+                    }
+                  },
+                  "contributor": "binder"
+                }
               ]
             },
-            "subcategory": "use_statement_binding",
-            "definition": [
-              {
-                "uri": "file:///test.mcdoc",
-                "range": {
-                  "start": 37,
-                  "end": 42
-                },
-                "posRange": {
-                  "start": {
-                    "line": 1,
-                    "character": 21
-                  },
-                  "end": {
-                    "line": 1,
-                    "character": 26
-                  }
-                },
-                "fullRange": {
-                  "start": 16,
-                  "end": 43
-                },
-                "fullPosRange": {
-                  "start": {
-                    "line": 1,
-                    "character": 0
-                  },
-                  "end": {
-                    "line": 2,
-                    "character": 0
-                  }
-                },
-                "contributor": "binder"
-              }
-            ]
+            "subcategory": "use_statement_binding"
           },
           "::test::Used2": {
             "isLocal": true,
@@ -517,47 +523,53 @@ exports[`mcdoc __fixture__ > use statement/double reference alias 1`] = `
             "path": [
               "::test::Used2"
             ],
-            "data": {
-              "target": [
-                "test",
-                "Used0"
+            "contributions": [
+              {
+                "data": {
+                  "target": [
+                    "test",
+                    "Used0"
+                  ]
+                }
+              }
+            ],
+            "usages": {
+              "definition": [
+                {
+                  "uri": "file:///test.mcdoc",
+                  "range": {
+                    "start": 64,
+                    "end": 69
+                  },
+                  "posRange": {
+                    "start": {
+                      "line": 2,
+                      "character": 21
+                    },
+                    "end": {
+                      "line": 2,
+                      "character": 26
+                    }
+                  },
+                  "fullRange": {
+                    "start": 43,
+                    "end": 69
+                  },
+                  "fullPosRange": {
+                    "start": {
+                      "line": 2,
+                      "character": 0
+                    },
+                    "end": {
+                      "line": 2,
+                      "character": 26
+                    }
+                  },
+                  "contributor": "binder"
+                }
               ]
             },
-            "subcategory": "use_statement_binding",
-            "definition": [
-              {
-                "uri": "file:///test.mcdoc",
-                "range": {
-                  "start": 64,
-                  "end": 69
-                },
-                "posRange": {
-                  "start": {
-                    "line": 2,
-                    "character": 21
-                  },
-                  "end": {
-                    "line": 2,
-                    "character": 26
-                  }
-                },
-                "fullRange": {
-                  "start": 43,
-                  "end": 69
-                },
-                "fullPosRange": {
-                  "start": {
-                    "line": 2,
-                    "character": 0
-                  },
-                  "end": {
-                    "line": 2,
-                    "character": 26
-                  }
-                },
-                "contributor": "binder"
-              }
-            ]
+            "subcategory": "use_statement_binding"
           }
         }
       },

@@ -31,6 +31,7 @@ export const undeclaredSymbol: Linter<AstNode> = (node, ctx) => {
 				...node.symbol.path,
 			)
 		query.enter({
+			contribution: visibility === undefined ? {} : undefined,
 			usage: { type: 'declaration', node },
 		})
 	}

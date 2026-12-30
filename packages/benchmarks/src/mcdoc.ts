@@ -126,7 +126,8 @@ export async function register(bench: BenchContext) {
 		new core.SymbolService(project.symbolStorage).query(mcdocDoc, 'mcdoc', '::bench').ifKnown(
 			() => {},
 		).elseEnter({
-			data: { subcategory: 'module' },
+			subcategory: 'module',
+			contribution: {},
 			usage: { type: 'definition' },
 		})
 		const bindCtx = core.BinderContext.create(project, { doc: mcdocDoc })

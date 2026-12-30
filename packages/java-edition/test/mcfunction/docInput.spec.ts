@@ -132,6 +132,7 @@ describe('@input', () => {
 			const { node, project, doc, offset } = parse('#>function demo:self\n#@input ' + args + '|')
 			new core.SymbolService(project.symbolStorage).query(doc.uri, category, identifier)
 				.enter({
+					contribution: {},
 					usage: { type: 'definition' },
 				})
 			const items = completeDoc(node, core.CompleterContext.create(project, { doc, offset }))

@@ -681,75 +681,80 @@ exports[`mcdoc __fixture__ > type parameter/dispatcher 1`] = `
                     "path": [
                       "::test::T"
                     ],
-                    "declaration": [
-                      {
-                        "uri": "file:///test.mcdoc",
-                        "range": {
-                          "start": 32,
-                          "end": 33
-                        },
-                        "posRange": {
-                          "start": {
-                            "line": 0,
-                            "character": 32
-                          },
-                          "end": {
-                            "line": 0,
-                            "character": 33
-                          }
-                        },
-                        "fullRange": {
-                          "start": 32,
-                          "end": 33
-                        },
-                        "fullPosRange": {
-                          "start": {
-                            "line": 0,
-                            "character": 32
-                          },
-                          "end": {
-                            "line": 0,
-                            "character": 33
-                          }
-                        },
-                        "contributor": "binder"
-                      }
+                    "contributions": [
+                      {}
                     ],
-                    "reference": [
-                      {
-                        "uri": "file:///test.mcdoc",
-                        "range": {
-                          "start": 55,
-                          "end": 56
-                        },
-                        "posRange": {
-                          "start": {
-                            "line": 1,
-                            "character": 8
+                    "usages": {
+                      "declaration": [
+                        {
+                          "uri": "file:///test.mcdoc",
+                          "range": {
+                            "start": 32,
+                            "end": 33
                           },
-                          "end": {
-                            "line": 1,
-                            "character": 9
-                          }
-                        },
-                        "fullRange": {
-                          "start": 55,
-                          "end": 56
-                        },
-                        "fullPosRange": {
-                          "start": {
-                            "line": 1,
-                            "character": 8
+                          "posRange": {
+                            "start": {
+                              "line": 0,
+                              "character": 32
+                            },
+                            "end": {
+                              "line": 0,
+                              "character": 33
+                            }
                           },
-                          "end": {
-                            "line": 1,
-                            "character": 9
-                          }
-                        },
-                        "contributor": "binder",
-                        "skipRenaming": false
-                      }
-                    ]
+                          "fullRange": {
+                            "start": 32,
+                            "end": 33
+                          },
+                          "fullPosRange": {
+                            "start": {
+                              "line": 0,
+                              "character": 32
+                            },
+                            "end": {
+                              "line": 0,
+                              "character": 33
+                            }
+                          },
+                          "contributor": "binder"
+                        }
+                      ],
+                      "reference": [
+                        {
+                          "uri": "file:///test.mcdoc",
+                          "range": {
+                            "start": 55,
+                            "end": 56
+                          },
+                          "posRange": {
+                            "start": {
+                              "line": 1,
+                              "character": 8
+                            },
+                            "end": {
+                              "line": 1,
+                              "character": 9
+                            }
+                          },
+                          "fullRange": {
+                            "start": 55,
+                            "end": 56
+                          },
+                          "fullPosRange": {
+                            "start": {
+                              "line": 1,
+                              "character": 8
+                            },
+                            "end": {
+                              "line": 1,
+                              "character": 9
+                            }
+                          },
+                          "contributor": "binder",
+                          "skipRenaming": false
+                        }
+                      ]
+                    }
                   }
                 }
               }

@@ -132,6 +132,7 @@ describe('file-origin definitions and doc declarations', () => {
 			const env = setup(category, ext)
 			env.symbols.contributeAs('uri_binder', () => {
 				env.symbols.query(env.fileUri, category, 'demo:example').enter({
+					contribution: {},
 					usage: { type: 'definition' },
 				})
 			})
@@ -260,7 +261,7 @@ describe('file-origin definitions and doc declarations', () => {
 		if (!core.LocalSymbol.is(local)) {
 			throw new Error('Expected local symbol')
 		}
-		t.assert.equal(local.implementation?.length, 1)
+		t.assert.equal(local.usages.implementation?.length, 1)
 		await bind('')
 		t.assert.equal(env.view(outside)?.definition?.length, 1)
 		t.assert.equal(env.view(outside)?.definition?.[0].uri, env.fileUri)

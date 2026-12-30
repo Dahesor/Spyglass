@@ -5,6 +5,7 @@ import { ResourceLocationNode } from '../../node/index.js'
 import type { BinderContext, MetaRegistry } from '../../service/index.js'
 import { ErrorReporter } from '../../service/index.js'
 import { ErrorSeverity } from '../../source/index.js'
+import type { SymbolUsageType } from '../../symbol/index.js'
 import { traversePreOrder } from '../util.js'
 import type { Binder } from './Binder.js'
 import { AsyncBinder, SyncBinder } from './Binder.js'
@@ -156,6 +157,7 @@ export const resourceLocation = SyncBinder.create<ResourceLocationNode>((node, c
 				sanitizedRaw,
 			)
 			.enter({
+				contribution: binderContribution(node.options.usageType),
 				usage: {
 					type: node.options.usageType,
 					node,
@@ -171,12 +173,19 @@ export const resourceLocation = SyncBinder.create<ResourceLocationNode>((node, c
 	}
 })
 
+function binderContribution(type: SymbolUsageType | undefined) {
+	return type === 'definition' || type === 'declaration' || type === 'typeDefinition'
+		? {}
+		: undefined
+}
+
 export const symbol = SyncBinder.create<SymbolBaseNode>((node, ctx) => {
 	if (node.value) {
 		const path = node.options.parentPath ? [...node.options.parentPath, node.value] : [node.value]
 		ctx.symbols.query({ doc: ctx.doc, node }, node.options.category, ...path)
 			.enter({
-				data: { subcategory: node.options.subcategory },
+				subcategory: node.options.subcategory,
+				contribution: binderContribution(node.options.usageType),
 				usage: {
 					type: node.options.usageType,
 					node,

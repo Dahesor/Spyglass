@@ -125,47 +125,53 @@ exports[`mcdoc __fixture__ > use statement/unknown module 1`] = `
             "path": [
               "::client::Foo"
             ],
-            "data": {
-              "target": [
-                "module",
-                "Foo"
+            "contributions": [
+              {
+                "data": {
+                  "target": [
+                    "module",
+                    "Foo"
+                  ]
+                }
+              }
+            ],
+            "usages": {
+              "definition": [
+                {
+                  "uri": "file:///client.mcdoc",
+                  "range": {
+                    "start": 14,
+                    "end": 17
+                  },
+                  "posRange": {
+                    "start": {
+                      "line": 0,
+                      "character": 14
+                    },
+                    "end": {
+                      "line": 0,
+                      "character": 17
+                    }
+                  },
+                  "fullRange": {
+                    "start": 0,
+                    "end": 17
+                  },
+                  "fullPosRange": {
+                    "start": {
+                      "line": 0,
+                      "character": 0
+                    },
+                    "end": {
+                      "line": 0,
+                      "character": 17
+                    }
+                  },
+                  "contributor": "binder"
+                }
               ]
             },
-            "subcategory": "use_statement_binding",
-            "definition": [
-              {
-                "uri": "file:///client.mcdoc",
-                "range": {
-                  "start": 14,
-                  "end": 17
-                },
-                "posRange": {
-                  "start": {
-                    "line": 0,
-                    "character": 14
-                  },
-                  "end": {
-                    "line": 0,
-                    "character": 17
-                  }
-                },
-                "fullRange": {
-                  "start": 0,
-                  "end": 17
-                },
-                "fullPosRange": {
-                  "start": {
-                    "line": 0,
-                    "character": 0
-                  },
-                  "end": {
-                    "line": 0,
-                    "character": 17
-                  }
-                },
-                "contributor": "binder"
-              }
-            ]
+            "subcategory": "use_statement_binding"
           }
         }
       },

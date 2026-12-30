@@ -8,35 +8,17 @@ import type {
 	Symbol,
 	SymbolLocation,
 	SymbolLocationBuiltInContributor,
-	SymbolLookupResult,
 	SymbolMap,
 	SymbolUsageType,
 	SymbolView,
 } from './Symbol.js'
-import { SymbolLocation, SymbolPath, SymbolUsageTypes } from './Symbol.js'
-import type { LookupResult } from './util.js'
-import { SymbolUtil } from './util.js'
-import { contribute, removeUnusedContributions } from './util/contribution.js'
-import { getInternalMetadata, setInternalMetadata } from './util/location.js'
-import { isVisible, onSymbolChanged, resolveSymbol } from './util/resolution.js'
+import { createSymbolMap, SymbolPath } from './Symbol.js'
+import { removeUsages, SymbolUtil } from './util.js'
+import { isVisible, resolveSymbol, selectedMetadata } from './util/view.js'
 
 export type SymbolTableTarget =
 	| { kind: 'local'; table: LocalSymbolTable }
-	| { kind: 'global'; table: GlobalSymbolTable }
-
-/** A resolved write destination. The caller should keep its fields consistent. */
-export interface SymbolWriteTarget {
-	kind: SymbolTableTarget['kind']
-	parentSymbol?: Symbol
-	/** The selected table's category map, or the parent symbol's members. */
-	map: SymbolMap
-	/** The category of the symbol. */
-	category: AllCategory | (string & {})
-	/** The full path within the category, ending with identifier. */
-	path: readonly string[]
-	/** The key in map.*/
-	identifier: string
-}
+	| { kind: 'global' }
 
 export interface SymbolLocationEntry {
 	symbol: Symbol
@@ -51,8 +33,7 @@ export interface SymbolClearOptions {
 }
 
 /** A light weighted service for managing symbol contribution and pending edits.
- * Holds a reference to a {@link SymbolStorage}, which has a {@link GlobalSymbolTable} inside.
- * Does not own the symbol table.
+ * Global queries always use the service's referenced {@link SymbolStorage}.
  */
 export class SymbolService {
 	#currentContributor: string | undefined
@@ -70,7 +51,6 @@ export class SymbolService {
 	/**
 	 * Clone a SymbolService referencing the same {@link SymbolStorage}.
 	 * The clone will not copy the pending edits from the original.
-	 * Creating a clone is expected to be cheap and is constant-time.
 	 */
 	clone(): SymbolService {
 		const clone = new SymbolService(this.storage)
@@ -81,7 +61,6 @@ export class SymbolService {
 
 	/**
 	 * Clone a SymbolService referencing the same {@link SymbolStorage}.
-	 * Creating a clone is expected to be cheap and is constant-time.
 	 * @returns A clone of this SymbolService that is in delay mode.
 	 * In delay mode, operations applied through {@link runOrDefer} will
 	 * not take effect until the {@link SymbolService.applyDelayedEdits} method is called on the clone.
@@ -200,15 +179,10 @@ export class SymbolService {
 				this.#currentContributor,
 			)
 		}
-		return this.queryInTable(
-			{ kind: 'global', table: this.storage.global },
-			doc,
-			category,
-			...path,
-		)
+		return this.queryInTable({ kind: 'global' }, doc, category, ...path)
 	}
 
-	/** Query an explicit declaration destination without lexical fallback. */
+	/** Query an explicit declared target without lexical fallback. */
 	queryInTable(
 		target: SymbolTableTarget,
 		doc: TextDocument | string,
@@ -216,14 +190,6 @@ export class SymbolService {
 		...path: string[]
 	): SymbolQuery {
 		return new SymbolQuery(this, target, doc, category, path, this.#currentContributor)
-	}
-
-	/** Look up a symbol in the storage. */
-	lookup(
-		category: string,
-		path: readonly string[],
-	): LookupResult {
-		return SymbolUtil.lookupInTable(this.storage.global, category, path)
 	}
 
 	/** Clear a document's global contributions and its AST-local symbols*/
@@ -234,34 +200,9 @@ export class SymbolService {
 
 	/**
 	 * Clear contributions by origin and usages by location.
-	 * A predicate limits removal to matching usages and their associated contributions.
 	 */
-	clear(
-		{ uri, contributor, predicate }: SymbolClearOptions,
-	): void {
-		this.runOrDefer(() => {
-			if (!predicate) {
-				this.storage.clearContributions(uri, contributor)
-			}
-			const paths = this.storage.getPaths(uri, contributor)
-			for (const key of paths) {
-				const path = SymbolPath.fromString(key)
-				const { symbol } = this.lookup(path.category, path.path)
-				if (!symbol) {
-					continue
-				}
-
-				this.#removeLocations(
-					symbol,
-					data =>
-						(uri === undefined || data.location.uri === uri)
-						&& (contributor === undefined || data.location.contributor === contributor)
-						&& (!predicate || predicate(data)),
-					predicate !== undefined,
-				)
-			}
-			this.trim()
-		})
+	clear(options: SymbolClearOptions): void {
+		this.runOrDefer(() => this.storage.clear(options))
 	}
 
 	/** Get all symbols visible in the current position
@@ -288,50 +229,13 @@ export class SymbolService {
 		symbol: Symbol,
 		predicate: (this: void, data: SymbolLocationEntry) => boolean,
 	): void {
-		this.runOrDefer(() => this.#removeLocations(symbol, predicate, true))
-	}
-
-	#removeLocations(
-		symbol: Symbol,
-		predicate: (this: void, data: SymbolLocationEntry) => boolean,
-		removeLinkedContributions: boolean,
-	): void {
-		const usages = SymbolUtil.getUsages(symbol)
-		const removed = removeLinkedContributions ? new Set<string>() : undefined
-		let changed = false
-		for (const type of SymbolUsageTypes) {
-			const locations = usages[type]
-			if (!locations) {
-				continue
+		this.runOrDefer(() => {
+			if (LocalSymbol.is(symbol)) {
+				removeUsages(symbol, predicate)
+			} else {
+				this.storage.removeLocations(symbol, predicate)
 			}
-			const retained = locations.filter(location => {
-				if (!predicate({ location, symbol, type })) {
-					return true
-				}
-				if (!symbol.isLocal) {
-					this.storage.recordLocationRemoved(symbol, location)
-					const id = removed && getInternalMetadata(location)?.contributionId
-					if (id !== undefined) {
-						removed?.add(id)
-					}
-				}
-				return false
-			})
-			if (retained.length !== locations.length) {
-				changed = true
-				if (retained.length) {
-					usages[type] = retained
-				} else {
-					delete usages[type]
-				}
-			}
-		}
-		if (changed && !symbol.isLocal) {
-			if (removed?.size) {
-				removeUnusedContributions(this.storage, symbol, removed)
-			}
-			onSymbolChanged(symbol, 'usagesRemoved')
-		}
+		})
 	}
 
 	/** @returns The symbols visible from the uri. */
@@ -339,8 +243,7 @@ export class SymbolService {
 		category: string,
 		uri?: string,
 	): SymbolMap {
-		const map = this.lookup(category, []).parentMap ?? undefined
-		return this.filterVisibleSymbolsInMap(uri, map)
+		return this.filterVisibleSymbolsInMap(uri, this.storage.global[category])
 	}
 
 	/**
@@ -353,7 +256,7 @@ export class SymbolService {
 		const symbols: Symbol[] = []
 		for (const key of paths) {
 			const path = SymbolPath.fromString(key)
-			const symbol = this.lookup(path.category, path.path).symbol
+			const symbol = this.storage.lookup(path.category, path.path).symbol
 			if (symbol) {
 				symbols.push(symbol)
 			}
@@ -362,156 +265,26 @@ export class SymbolService {
 	}
 
 	/**
-	 * Enters a symbol into a symbol map. If there is already a symbol with the specified identifier under the map,
-	 * it will be amended with the information provided in `addition`. Otherwise, a new symbol with that identifier
-	 * will be created.
-	 *
-	 * @param target The resolved destination. No scope lookup is performed here.
-	 * @param addition The metadata and usage to add to the existing or newly created symbol.
-	 * @param doc The document used for contributed symbol usages.
-	 * @param contributor The contributor responsible for the addition, if specified.
-	 * @returns The created or amended symbol.
-	 */
-	enterMap(
-		target: SymbolWriteTarget,
-		addition: SymbolAddition,
-		doc: TextDocument | string,
-		contributor: string | undefined,
-	): Symbol {
-		const { map, identifier } = target
-		let ans = SymbolUtil.own(map, identifier)
-		if (ans) {
-			if (addition.data || addition.usage) {
-				this.amendSymbol(ans, addition, doc, contributor)
-			}
-		} else {
-			ans = this.createSymbol(target, addition, doc, contributor)
-		}
-		return ans
-	}
-
-	/**
-	 * Creates and inserts a symbol at the resolved destination.
-	 * The caller must ensure that the destination does not already contain the symbol.
-	 * @param target The resolved destination. The new symbol's parentMap references `target.map`.
-	 * @param addition The initial metadata and usage information.
-	 * @param doc The document used for contributed symbol usages.
-	 * @param contributor The contributor responsible for the addition, if specified.
-	 * @returns The created symbol.
-	 */
-	createSymbol(
-		target: SymbolWriteTarget,
-		addition: SymbolAddition,
-		doc: TextDocument | string,
-		contributor: string | undefined,
-	): Symbol {
-		const { category, parentSymbol, map: parentMap, path, identifier } = target
-		const ans = SymbolUtil.put<Symbol>(parentMap, identifier, {
-			...(target.kind === 'local'
-				? { isLocal: true as const }
-				: { contributions: [], usages: {} }),
-			category,
-			identifier,
-			...(parentSymbol ? { parentSymbol } : {}),
-			parentMap,
-			path,
-		})
-		if (!addition.usage && !LocalSymbol.is(ans)) {
-			this.storage.markForTrim(ans)
-		}
-		if (addition.data || addition.usage) {
-			this.amendSymbol(ans, addition, doc, contributor)
-		}
-		return ans
-	}
-
-	/**
-	 * Amend the given symbol with the provided addition
-	 * @param symbol The symbol to be amended.
-	 * @param addition The addition containing new metadata and usage information.
-	 * @param doc The document in which the amendment is taking place.
-	 * @param contributor The contributor responsible for the amendment.
-	 */
-	amendSymbol(
-		symbol: Symbol,
-		addition: SymbolAddition,
-		doc: TextDocument | string,
-		contributor: string | undefined,
-	): void {
-		if (LocalSymbol.is(symbol)) {
-			LocalSymbol.amendSymbol(this, symbol, addition, doc, contributor)
-		} else {
-			this.amendSymbolMetadata(symbol, addition.data)
-			const contribution = contribute(
-				this.storage,
-				symbol,
-				addition,
-				SymbolUtil.toUri(doc),
-				contributor,
-			)
-			this.appendSymbolUsage(symbol, addition.usage, doc, contributor, contribution?.identifier)
-		}
-	}
-
-	/**
-	 * Creates a symbol location from the supplied usage and appends it to the symbol.
-	 *
-	 * Does nothing if `addition` is undefined. The usage type defaults to `reference`.
-	 * For URIs other than file: and archive:, the location is stored without range information.
-	 *
-	 * @param symbol The symbol associated with the location.
-	 * @param addition The usage to record, including its node or range and metadata.
-	 * @param doc The document used to create the location.
-	 * @param contributor The contributor responsible for the usage, if specified.
-	 * @param contributionId The provider contributed by this location, if any.
-	 */
-	appendSymbolUsage(
-		symbol: Symbol,
-		addition: SymbolAdditionUsage | undefined,
-		doc: TextDocument | string,
-		contributor: string | undefined,
-		contributionId?: string,
-	): void {
-		if (addition) {
-			const type = addition.type ?? 'reference'
-			const arr = (SymbolUtil.getUsages(symbol)[type] ??= [])
-			const range = addition.node ?? addition.range ?? 0
-			const location = SymbolLocation.create(doc, range, addition.fullRange, contributor, {
-				accessType: addition.accessType,
-				skipRenaming: addition.skipRenaming,
-				...(addition.fromFile ? { fromFile: true } : {}),
-			})
-			if (contributionId !== undefined) {
-				setInternalMetadata(location, { contributionId })
-			}
-			arr.push(location)
-			if (addition.node) {
-				addition.node.symbol = symbol
-			}
-			if (!LocalSymbol.is(symbol)) {
-				this.storage.recordLocationAdded(symbol, location)
-				onSymbolChanged(symbol, { type, location })
-			}
-		}
-	}
-
-	/**
 	 * @returns The ultimate symbol being pointed by the passed-in `symbol`'s alias.
 	 */
-	resolveAlias(symbol: Symbol | undefined): Symbol | undefined {
-		if (!symbol?.relations?.aliasOf) {
-			return symbol
-		}
-		const visited = new Set<Symbol>()
-		while (symbol?.relations?.aliasOf) {
-			if (visited.has(symbol)) {
+	resolveAlias(symbol: Symbol | undefined, uri?: string): Symbol | undefined {
+		let visited: Set<Symbol> | undefined
+		while (symbol) {
+			const alias: SymbolPath | undefined = selectedMetadata(
+				symbol,
+				uri,
+				this.storage.resolveResourceLocation,
+			)?.relations?.aliasOf
+			if (!alias) {
+				return symbol
+			}
+			if (visited?.has(symbol)) {
 				return undefined
 			}
-			visited.add(symbol)
-			const alias: SymbolPath = symbol.relations.aliasOf
-			symbol = this.lookup(alias.category, alias.path).symbol
+			;(visited ??= new Set()).add(symbol)
+			symbol = this.storage.lookup(alias.category, alias.path).symbol
 		}
-		return symbol
+		return undefined
 	}
 
 	/** Remove unused global symbols recorded by the global cache. */
@@ -520,20 +293,18 @@ export class SymbolService {
 	}
 
 	/** @returns A {@link SymbolMap} that contains symbols visible from the given URI. */
-	filterVisibleSymbolsInMap(uri: string | undefined, map: SymbolMap = {}): SymbolMap {
-		const ans: SymbolMap = {}
+	filterVisibleSymbolsInMap(uri: string | undefined, map?: SymbolMap): SymbolMap {
+		const ans = createSymbolMap()
+		if (!map) {
+			return ans
+		}
 		for (const identifier of Object.keys(map)) {
 			const symbol = map[identifier]
 			if (this.isVisible(symbol, uri)) {
-				SymbolUtil.put(ans, identifier, symbol)
+				ans[identifier] = symbol
 			}
 		}
 		return ans
-	}
-
-	/** A member cannot be resolved through an inaccessible ancestor. */
-	areAncestorsVisible(symbol: Symbol, uri: string | undefined): boolean {
-		return !symbol.parentSymbol || this.isVisible(symbol.parentSymbol, uri)
 	}
 
 	resolve(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
@@ -551,17 +322,5 @@ export class SymbolService {
 	/** @returns Whether the file symbol exists but is inaccessible from the given URI. */
 	hasNoAccessToFileSymbol(symbol: Symbol | undefined, uri: string): boolean {
 		return !!symbol && !this.isVisible(symbol, uri) && SymbolUtil.isFromFile(symbol)
-	}
-
-	private amendSymbolMetadata(symbol: Symbol, addition: SymbolAddition['data']): void {
-		if (!addition) {
-			return
-		}
-		if (addition.relations) {
-			Object.assign(symbol.relations ??= {}, addition.relations)
-		}
-		if ('subcategory' in addition) {
-			symbol.subcategory = addition.subcategory
-		}
 	}
 }

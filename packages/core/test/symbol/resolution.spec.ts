@@ -20,20 +20,20 @@ describe('contextual symbol resolution', () => {
 	it('shares the last supplied subcategory across usages, views and dependency imports', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const query = service.query(file, 'test', 'item')
-		query.enter({ data: { subcategory: 'first' }, usage: { type: 'reference' } })
+		query.enter({ subcategory: 'first', usage: { type: 'reference' } })
 		t.assert.equal(query.symbol?.subcategory, 'first')
 		t.assert.equal(query.symbolView?.subcategory, 'first')
 
 		service.query(doc, 'test', 'item').enter({
-			data: {
-				subcategory: 'second',
+			subcategory: 'second',
+			contribution: {
 				access: [{ visibility: Visibility.Protected, visibleWithin: [{ glob: root + '**' }] }],
 			},
 			usage: { type: 'definition' },
 		})
 		t.assert.equal(query.symbolView?.subcategory, 'second')
-		query.enter({ data: { subcategory: 'third' }, usage: { type: 'reference' } })
-		query.enter({ data: { subcategory: undefined }, usage: { type: 'reference' } })
+		query.enter({ subcategory: 'third', usage: { type: 'reference' } })
+		query.enter({ subcategory: undefined, usage: { type: 'reference' } })
 		t.assert.equal(query.symbolView?.subcategory, 'third')
 
 		const consumer = new SymbolService(new SymbolStorage())
@@ -60,7 +60,7 @@ describe('contextual symbol resolution', () => {
 		for (const service of [source, restored, consumer]) {
 			const view = service.query(file, 'objective', 'coins').symbolView!
 			const location = view.declaration![0]
-			t.assert.equal(location, SymbolUtil.getUsages(view.symbol).declaration?.[0])
+			t.assert.equal(location, view.symbol.usages.declaration?.[0])
 			t.assert.equal(location.uri, doc)
 			t.assert.equal('contributionId' in location, false)
 			t.assert.equal('importedFrom' in location, false)
@@ -88,8 +88,8 @@ describe('contextual symbol resolution', () => {
 		query(doc).enter({ usage: { type: 'reference' } })
 		query(file).enter({ usage: { type: 'reference' } })
 		const raw = query(doc).symbol!
-		const usages = SymbolUtil.getUsages(raw)
-		t.assert.equal(raw.contributions?.length, 1)
+		const { usages } = raw
+		t.assert.equal(raw.contributions.length, 1)
 		t.assert.equal(usages.declaration?.length, 1)
 		t.assert.equal(usages.definition?.length, 1)
 		t.assert.equal(query(doc).symbolView?.definition?.[0], usages.definition?.[0])
@@ -184,7 +184,7 @@ describe('contextual symbol resolution', () => {
 		t.assert.equal(inside.reference, undefined)
 		t.assert.equal(outside.definition?.length, 1)
 		t.assert.equal(inside.definition?.[0], outside.definition?.[0])
-		t.assert.equal(SymbolUtil.getUsages(outside.symbol).definition?.length, 1)
+		t.assert.equal(outside.symbol.usages.definition?.length, 1)
 	})
 
 	it('creates and removes a public fallback without moving scoped implementations', t => {
@@ -210,7 +210,7 @@ describe('contextual symbol resolution', () => {
 	it('clears metadata registered without a usage by origin after reload', t => {
 		const source = new SymbolService(new SymbolStorage())
 		source.contributeAs('registrar', () => {
-			source.query(doc, 'objective', 'coins').enter({ data: { desc: 'info' } })
+			source.query(doc, 'objective', 'coins').enter({ contribution: { desc: 'info' } })
 		})
 		source.query(file, 'objective', 'coins').enter({ usage: {} })
 		const restored = new SymbolService(
@@ -236,11 +236,11 @@ describe('contextual symbol resolution', () => {
 	it('indexes a contribution by its current origin independently of the usage URI', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const query = service.query(file, 'objective', 'coins')
-		query.enterContribution('doc', {
-			data: { desc: 'info', origin: { uri: doc } },
+		query.enter({
+			contribution: { identifier: 'doc', desc: 'info', origin: { uri: doc } },
 			usage: { type: 'declaration' },
 		})
-		query.enterContribution('doc', { data: { origin: { uri: other } } })
+		query.enter({ contribution: { identifier: 'doc', origin: { uri: other } } })
 		t.assert.deepEqual([...service.storage.getContributedSymbols(doc)], [])
 		t.assert.deepEqual([...service.storage.getContributedSymbols(other)], [query.symbol])
 		service.clear({ uri: file })
@@ -253,10 +253,10 @@ describe('contextual symbol resolution', () => {
 	it('keeps shared metadata until a predicate removes its last linked usage', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const query = service.query(doc, 'objective', 'coins')
-		query.enterContribution('doc', {
-			data: { desc: 'info' },
+		query.enter({
+			contribution: { identifier: 'doc', desc: 'info' },
 			usage: { type: 'declaration' },
-		}).enterContribution('doc', { usage: { type: 'implementation' } })
+		}).enter({ contribution: { identifier: 'doc' }, usage: { type: 'implementation' } })
 		service.clear({ uri: doc, predicate: ({ type }) => type === 'declaration' })
 		t.assert.equal(query.symbolView?.desc, 'info')
 		t.assert.deepEqual([...service.storage.getContributedSymbols(doc)], [query.symbol])

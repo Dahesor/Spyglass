@@ -254,8 +254,8 @@ function hoist(node: ModuleNode, ctx: McdocBinderContext): void {
 			'mcdoc',
 			memberPath(ctx, identifier.value),
 		).ifDeclared((symbol) => reportDuplicatedDeclaration(ctx, symbol, identifier)).elseEnter({
-			data: {
-				subcategory: 'use_statement_binding',
+			subcategory: 'use_statement_binding',
+			contribution: {
 				data: target ? { target } satisfies UseStatementBindingData : undefined,
 			},
 			usage: { type: 'definition', node: identifier, fullRange: node },
@@ -276,7 +276,8 @@ function hoist(node: ModuleNode, ctx: McdocBinderContext): void {
 		ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', memberPath(ctx, name))
 			.ifDeclared((symbol) => reportDuplicatedDeclaration(ctx, symbol, identifier ?? node))
 			.elseEnter({
-				data: { data: getData(node), desc: DocCommentsNode.asText(docComments), subcategory },
+				subcategory,
+				contribution: { data: getData(node), desc: DocCommentsNode.asText(docComments) },
 				// If the current syntax structure is named, then the identifier node is entered as a definition;
 				// otherwise, an anonymous identifier is generated for the symbol and the keyword node is entered as a definition.
 				usage: {
@@ -383,7 +384,10 @@ async function bindDispatchStatement(
 				reportDuplicatedDeclaration(ctx, symbol, key, {
 					localeString: 'mcdoc.binder.dispatcher-statement.duplicated-key',
 				})
-			).elseEnter({ data: { data }, usage: { type: 'definition', node: key, fullRange: node } })
+			).elseEnter({
+				contribution: { data },
+				usage: { type: 'definition', node: key, fullRange: node },
+			})
 		}
 	}
 
@@ -531,7 +535,10 @@ function bindEnumBlock(
 			identifier.value,
 			(fieldQuery) =>
 				fieldQuery.ifDeclared((symbol) => reportDuplicatedDeclaration(ctx, symbol, identifier))
-					.elseEnter({ usage: { type: 'definition', node: identifier, fullRange: field } }),
+					.elseEnter({
+						contribution: {},
+						usage: { type: 'definition', node: identifier, fullRange: field },
+					}),
 		)
 	}
 }
@@ -572,7 +579,10 @@ async function bindStructBlock(
 					key.value,
 					(fieldQuery) =>
 						fieldQuery.ifDeclared((symbol) => reportDuplicatedDeclaration(ctx, symbol, key))
-							.elseEnter({ usage: { type: 'definition', node: key, fullRange: field } }),
+							.elseEnter({
+								contribution: {},
+								usage: { type: 'definition', node: key, fullRange: field },
+							}),
 				)
 			}
 			await bindType(type, ctx)
@@ -722,7 +732,7 @@ function identifierToUri(module: string, ctx: BinderContext): string | undefined
 function uriToIdentifier(uri: string, ctx: CheckerContext): string | undefined {
 	return ctx.symbols.getSymbolsInFile(uri).find((symbol) => {
 		return (symbol.category === 'mcdoc' && symbol.subcategory === 'module'
-			&& SymbolUtil.getUsages(symbol).definition?.some((loc) => loc.uri === uri))
+			&& symbol.usages.definition?.some((loc) => loc.uri === uri))
 	})?.identifier
 }
 

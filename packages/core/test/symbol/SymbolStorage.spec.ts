@@ -4,7 +4,7 @@ import {
 	BinderContext,
 	LocalSymbol,
 	SymbolService,
-	SymbolSource,
+	SymbolSourceType,
 	SymbolStorage,
 	SymbolTable,
 	SymbolVisibility,
@@ -30,8 +30,8 @@ describe('SymbolStorage ownership', () => {
 		const usage = { type: 'definition' } as const
 		const parent: string = 'constructor'
 		const child: string = 'toString'
-		storage.enter('__proto__', [parent], { usage }, doc)
-		storage.enter('__proto__', [parent, child], { usage }, doc)
+		storage.enter('__proto__', [parent], { contribution: {}, usage }, doc)
+		storage.enter('__proto__', [parent, child], { contribution: {}, usage }, doc)
 		const exported = storage.getDependencyExports('dep')
 		const consumer = new SymbolStorage()
 		consumer.mergeDependencySymbols(exported)
@@ -60,8 +60,9 @@ describe('SymbolStorage ownership', () => {
 		const writer = new SymbolService(owner).cloneDelayed()
 		const target = { kind: 'global' } as const
 		const query = reader.query(doc, 'test', 'x')
-		query.enterContribution('private', {
-			data: {
+		query.enter({
+			contribution: {
+				identifier: 'private',
 				access: [{ visibility: SymbolVisibility.Private, visibleWithin: [{ glob: doc.uri }] }],
 				desc: 'old',
 			},
@@ -69,8 +70,10 @@ describe('SymbolStorage ownership', () => {
 		})
 		t.assert.equal(query.symbolView?.desc, 'old')
 		const other = 'file:///other.mcfunction'
-		writer.queryInTable(target, other, 'test', 'x').enterContribution('private', {
-			data: { desc: 'new', origin: { uri: other } },
+		t.assert.equal(reader.query(other, 'test', 'x').symbol, undefined)
+		t.assert.equal(owner.lookup('test', ['x']).symbol, query.symbol)
+		writer.queryInTable(target, other, 'test', 'x').enter({
+			contribution: { identifier: 'private', desc: 'new', origin: { uri: other } },
 			usage: { type: 'implementation' },
 		})
 		t.assert.equal(query.symbolView?.desc, 'old')
@@ -93,9 +96,12 @@ describe('SymbolStorage ownership', () => {
 		const path = ['x']
 		const origin = { uri: doc.uri }
 		const aliasOf = { category: 'test', path: ['target'] }
-		service.query(doc, 'test', 'target').enter({ usage: { type: 'definition' } })
+		service.query(doc, 'test', 'target').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
 		const symbol = storage.enter('test', path, {
-			data: { origin, relations: { aliasOf } },
+			contribution: { origin, relations: { aliasOf } },
 			usage: { type: 'definition' },
 		}, doc)
 		path[0] = 'changed'
@@ -104,12 +110,15 @@ describe('SymbolStorage ownership', () => {
 		t.assert.deepEqual(symbol.path, ['x'])
 		t.assert.equal(service.resolveAlias(symbol, doc.uri)?.identifier, 'target')
 		storage.clear({ uri: doc.uri })
-		t.assert.equal(service.lookup('test', ['x']).symbol, undefined)
+		t.assert.equal(service.storage.lookup('test', ['x']).symbol, undefined)
 	})
 
 	it('preserves the symbol and its indexes if a removal predicate throws', t => {
 		const storage = new SymbolStorage()
-		const symbol = storage.enter('test', ['x'], { usage: { type: 'definition' } }, doc)
+		const symbol = storage.enter('test', ['x'], {
+			contribution: {},
+			usage: { type: 'definition' },
+		}, doc)
 		storage.enter('test', ['x'], { usage: { type: 'reference' } }, 'file:///other')
 		t.assert.throws(() =>
 			storage.removeLocations(symbol, ({ type }) => {
@@ -126,10 +135,18 @@ describe('SymbolStorage ownership', () => {
 	it('clears a view before lookup without losing or changing symbols in the project', t => {
 		const project = new SymbolService(new SymbolStorage())
 		const other = 'file:///other.mcfunction'
-		project.query(other, 'test', 'parent').enter({ usage: { type: 'definition' } })
-		project.query(doc, 'test', 'parent', 'child').enter({ data: { desc: 'metadata only' } })
+		project.query(other, 'test', 'parent').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
+		project.query(doc, 'test', 'parent', 'child').enter({
+			contribution: { desc: 'metadata only' },
+		})
 		project.query(doc, 'test', 'reference').enter({ usage: { type: 'reference' } })
-		project.query(other, 'test', 'unrelated').enter({ usage: { type: 'definition' } })
+		project.query(other, 'test', 'unrelated').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
 		const before = SymbolTable.serialize(project.storage.global)
 
 		const view = new SymbolService(project.storage.createView(doc.uri))
@@ -143,7 +160,10 @@ describe('SymbolStorage ownership', () => {
 		const unrelated = view.query(doc, 'test', 'unrelated')
 		t.assert.notEqual(unrelated.symbol, project.query(doc, 'test', 'unrelated').symbol)
 		t.assert.equal(view.getSymbolsInFile(other).length, 2)
-		view.query(doc, 'test', 'reference').enter({ usage: { type: 'definition' } })
+		view.query(doc, 'test', 'reference').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
 		t.assert.equal(view.getSymbolsInFile(doc.uri).length, 1)
 		t.assert.equal(SymbolTable.serialize(project.storage.global), before)
 	})
@@ -152,14 +172,17 @@ describe('SymbolStorage ownership', () => {
 		const service = new SymbolService(new SymbolStorage())
 		const query = service.query(doc, 'constructor', 'toString')
 		t.assert.equal(query.symbol, undefined)
-		query.enter({ usage: { type: 'definition' } })
-		query.member('__proto__', child => child.enter({ usage: { type: 'definition' } }))
+		query.enter({ contribution: {}, usage: { type: 'definition' } })
+		query.member(
+			'__proto__',
+			child => child.enter({ contribution: {}, usage: { type: 'definition' } }),
+		)
 		t.assert.deepEqual(Object.keys(query.visibleMembers), ['__proto__'])
 		const exported = service.storage.getDependencyExports('package')
 		const imports = new SymbolService(new SymbolStorage(exported))
 		const restored = SymbolTable.deserialize(SymbolTable.serialize(service.storage.global))
 		for (const symbols of [service, imports, new SymbolService(new SymbolStorage(restored))]) {
-			const child = symbols.lookup('constructor', ['toString', '__proto__']).symbol
+			const child = symbols.storage.lookup('constructor', ['toString', '__proto__']).symbol
 			t.assert.equal(child?.identifier, '__proto__')
 		}
 		const copy = SymbolTable.copyForView(query.symbol!)
@@ -170,19 +193,23 @@ describe('SymbolStorage ownership', () => {
 		const service = new SymbolService(new SymbolStorage())
 		for (const [from, to] of [['a', 'b'], ['b', 'a']]) {
 			service.query(doc, 'test', from).enter({
-				data: { relations: { aliasOf: { category: 'test', path: [to] } } },
+				contribution: { relations: { aliasOf: { category: 'test', path: [to] } } },
 				usage: { type: 'definition' },
 			})
 		}
-		t.assert.equal(service.resolveAlias(service.lookup('test', ['a']).symbol), undefined)
+		t.assert.equal(service.resolveAlias(service.storage.lookup('test', ['a']).symbol), undefined)
 	})
 
 	it('resolves delayed contribution writes after a parent is created', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const branch = service.cloneDelayed()
-		branch.query(doc, 'test', 'parent').enter({ usage: { type: 'definition' } })
-		branch.query(doc, 'test', 'parent', 'child').enterContribution('doc', {
-			data: { access: [{ visibility: SymbolVisibility.Public }], source: SymbolSource.Explicit },
+		branch.query(doc, 'test', 'parent').enter({ contribution: {}, usage: { type: 'definition' } })
+		branch.query(doc, 'test', 'parent', 'child').enter({
+			contribution: {
+				identifier: 'doc',
+				access: [{ visibility: SymbolVisibility.Public }],
+				sourceType: SymbolSourceType.Explicit,
+			},
 			usage: { type: 'declaration' },
 		})
 		branch.applyDelayedEdits()
@@ -203,15 +230,18 @@ describe('SymbolStorage ownership', () => {
 			service.queryInTable(target, doc, 'test', 'local').symbolView?.reference?.length,
 			1,
 		)
-		t.assert.equal(service.lookup('test', ['local']).symbol, undefined)
+		t.assert.equal(service.storage.lookup('test', ['local']).symbol, undefined)
 	})
 
 	it('refreshes a resolved local alias in the global destination category', t => {
 		const service = new SymbolService(new SymbolStorage())
-		service.query(doc, 'target', 'value').enter({ usage: { type: 'definition' } })
+		service.query(doc, 'target', 'value').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
 		const target = { kind: 'local', table: LocalSymbol.createTable() } as const
 		service.queryInTable(target, doc, 'alias', 'local').enter({
-			data: { relations: { aliasOf: { category: 'target', path: ['value'] } } },
+			contribution: { relations: { aliasOf: { category: 'target', path: ['value'] } } },
 			usage: { type: 'definition' },
 		})
 		const query = service.queryInTable(target, doc, 'alias', 'local').resolveAlias()
@@ -223,15 +253,21 @@ describe('SymbolStorage ownership', () => {
 
 	it('commits delayed members into the current parent after clearing and rebuilding it', t => {
 		const service = new SymbolService(new SymbolStorage())
-		service.query(doc, 'test', 'parent').enter({ usage: { type: 'definition' } })
-		const oldParent = service.lookup('test', ['parent']).symbol!
+		service.query(doc, 'test', 'parent').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
+		const oldParent = service.storage.lookup('test', ['parent']).symbol!
 		const branch = service.cloneDelayed()
 		branch.clear({ uri: doc.uri })
-		branch.query(doc, 'test', 'parent').enter({ usage: { type: 'definition' } })
-		branch.query(doc, 'test', 'parent', 'child').enter({ usage: { type: 'definition' } })
+		branch.query(doc, 'test', 'parent').enter({ contribution: {}, usage: { type: 'definition' } })
+		branch.query(doc, 'test', 'parent', 'child').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
 		branch.applyDelayedEdits()
-		const parent = service.lookup('test', ['parent']).symbol!
-		const child = service.lookup('test', ['parent', 'child']).symbol
+		const parent = service.storage.lookup('test', ['parent']).symbol!
+		const child = service.storage.lookup('test', ['parent', 'child']).symbol
 		t.assert.notEqual(parent, oldParent)
 		t.assert.notEqual(child, undefined)
 		t.assert.equal(child?.parentSymbol, parent)
@@ -243,12 +279,15 @@ describe('SymbolStorage ownership', () => {
 		const service = new SymbolService(storage)
 		service.query(doc, 'test', 'parent').enter({})
 		service.query(doc, 'test', 'parent', 'unused').enter({})
-		service.query(doc, 'test', 'parent', 'live').enter({ usage: { type: 'definition' } })
+		service.query(doc, 'test', 'parent', 'live').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
 		storage.trim()
-		t.assert.equal(service.lookup('test', ['parent', 'unused']).symbol, undefined)
-		t.assert.notEqual(service.lookup('test', ['parent', 'live']).symbol, undefined)
+		t.assert.equal(service.storage.lookup('test', ['parent', 'unused']).symbol, undefined)
+		t.assert.notEqual(service.storage.lookup('test', ['parent', 'live']).symbol, undefined)
 		service.clear({ uri: doc.uri })
-		t.assert.equal(service.lookup('test', ['parent']).symbol, undefined)
+		t.assert.equal(service.storage.lookup('test', ['parent']).symbol, undefined)
 	})
 	it('does not conflate an absent contributor with the string undefined', t => {
 		const storage = new SymbolStorage()
@@ -267,18 +306,18 @@ describe('SymbolStorage ownership', () => {
 			throw new Error('Commit failed')
 		})
 		t.assert.throws(() => branch.applyDelayedEdits(), /Commit failed/)
-		branch.query(doc, 'test', 'next').enter({ usage: { type: 'definition' } })
-		t.assert.equal(branch.lookup('test', ['next']).symbol, undefined)
+		branch.query(doc, 'test', 'next').enter({ contribution: {}, usage: { type: 'definition' } })
+		t.assert.equal(branch.storage.lookup('test', ['next']).symbol, undefined)
 		branch.applyDelayedEdits()
-		t.assert.notEqual(branch.lookup('test', ['next']).symbol, undefined)
-		branch.query(doc, 'test', 'later').enter({ usage: { type: 'definition' } })
-		t.assert.equal(branch.lookup('test', ['later']).symbol, undefined)
+		t.assert.notEqual(branch.storage.lookup('test', ['next']).symbol, undefined)
+		branch.query(doc, 'test', 'later').enter({ contribution: {}, usage: { type: 'definition' } })
+		t.assert.equal(branch.storage.lookup('test', ['later']).symbol, undefined)
 	})
 
 	it('looks up an empty URI exactly without returning symbols from other files', t => {
 		const service = new SymbolService(new SymbolStorage())
-		service.query('', 'test', 'empty').enter({ usage: { type: 'definition' } })
-		service.query(doc, 'test', 'file').enter({ usage: { type: 'definition' } })
+		service.query('', 'test', 'empty').enter({ contribution: {}, usage: { type: 'definition' } })
+		service.query(doc, 'test', 'file').enter({ contribution: {}, usage: { type: 'definition' } })
 		t.assert.deepEqual(
 			service.getSymbolsInFile('').map(symbol => symbol.identifier),
 			['empty'],
@@ -294,12 +333,15 @@ describe('SymbolStorage ownership', () => {
 		const second = BinderContext.create(project, { doc })
 		const branch = first.symbols.cloneDelayed()
 		branch.contributeAs('binder', () => {
-			branch.query(doc, 'test', 'accepted').enter({ usage: { type: 'definition' } })
+			branch.query(doc, 'test', 'accepted').enter({
+				contribution: {},
+				usage: { type: 'definition' },
+			})
 		})
 		t.assert.deepEqual(second.symbols.getSymbolsInFile(doc.uri), [])
 		branch.applyDelayedEdits()
 		branch.applyDelayedEdits()
-		const symbol = second.symbols.lookup('test', ['accepted']).symbol!
+		const symbol = second.symbols.storage.lookup('test', ['accepted']).symbol!
 		t.assert.deepEqual(second.symbols.getSymbolsInFile(doc.uri), [symbol])
 		second.symbols.clear({ uri: doc.uri, contributor: 'binder' })
 		t.assert.equal(first.symbols.query(doc, 'test', 'accepted').symbolView, undefined)
@@ -315,14 +357,20 @@ describe('SymbolStorage ownership', () => {
 		})
 		const pending = first.contributeAsAsync('first', async () => {
 			await gate
-			first.query(doc, 'test', 'first').enter({ usage: { type: 'definition' } })
+			first.query(doc, 'test', 'first').enter({
+				contribution: {},
+				usage: { type: 'definition' },
+			})
 		})
 		await second.contributeAsAsync('second', async () => {
-			second.query(doc, 'test', 'second').enter({ usage: { type: 'definition' } })
+			second.query(doc, 'test', 'second').enter({
+				contribution: {},
+				usage: { type: 'definition' },
+			})
 			release()
 			await pending
 		})
-		first.query(doc, 'test', 'outside').enter({ usage: { type: 'definition' } })
+		first.query(doc, 'test', 'outside').enter({ contribution: {}, usage: { type: 'definition' } })
 		t.assert.equal(
 			first.query(doc, 'test', 'first').symbolView?.definition?.[0].contributor,
 			'first',

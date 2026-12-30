@@ -2,23 +2,29 @@ import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type { AstNode } from '../node/index.js'
 import type { SymbolAddition, SymbolQuery } from './Query.js'
 import type { SymbolClearOptions, SymbolService } from './Service.js'
-import type { Symbol, SymbolBase, SymbolMap, SymbolTable, SymbolUsages } from './Symbol.js'
-import { SymbolUsageTypes } from './Symbol.js'
-import { SymbolUtil } from './util.js'
+import type {
+	MutableSymbolMap,
+	MutableSymbolTable,
+	MutableSymbolUsages,
+	Symbol,
+	SymbolBase,
+	SymbolMetadata,
+} from './Symbol.js'
+import { createLocation, getWriteTarget, SymbolUtil } from './util.js'
+import { mergeMetadata } from './util/contribution.js'
+import { appendUsage } from './util/location.js'
 
 export interface LocalSymbolContext {
 	doc: TextDocument
 	node: AstNode
 }
 
-export type LocalSymbolTable = SymbolTable<LocalSymbol>
+export type LocalSymbolTable = MutableSymbolTable<LocalSymbol>
 
-export interface LocalSymbol extends SymbolBase, SymbolUsages, SymbolMetadata {
+export interface LocalSymbol extends SymbolBase<LocalSymbol, MutableSymbolMap<LocalSymbol>> {
 	isLocal: true
-	contributions?: never
-	usages?: never
-	desc?: string
-	deprecated?: boolean
+	readonly contributions: readonly [SymbolMetadata]
+	readonly usages: MutableSymbolUsages
 }
 
 export const enum LocalSymbolVisibility {
@@ -31,35 +37,40 @@ export namespace LocalSymbol {
 		return symbol?.isLocal === true
 	}
 
-	export function amendSymbol(
-		service: SymbolService,
-		symbol: LocalSymbol,
+	export function enter(
+		table: LocalSymbolTable,
+		category: string,
+		path: readonly string[],
 		addition: SymbolAddition,
 		doc: TextDocument | string,
 		contributor: string | undefined,
-	): void {
-		const metadata = addition.data
-		if (metadata && 'data' in metadata) {
-			symbol.data = metadata.data
+	): LocalSymbol {
+		const metadata = addition.contribution
+		const { map, parentSymbol, identifier } = getWriteTarget(table, category, path)
+		const symbol: LocalSymbol = map[identifier] ??= {
+			isLocal: true,
+			category,
+			identifier,
+			path: [...path],
+			parentMap: map,
+			contributions: [{}],
+			usages: {},
+			...(parentSymbol ? { parentSymbol } : {}),
 		}
-		if (metadata?.relations) {
-			Object.assign(symbol.relations ??= {}, metadata.relations)
+		if (metadata) {
+			mergeMetadata(symbol.contributions[0], metadata)
 		}
-		if (metadata?.subcategory !== undefined) {
-			symbol.subcategory = metadata.subcategory
+		if (addition.subcategory !== undefined) {
+			symbol.subcategory = addition.subcategory
 		}
-		if (metadata && 'desc' in metadata) {
-			symbol.desc = metadata.desc
+		if (addition.usage) {
+			appendUsage(
+				symbol.usages,
+				addition.usage.type ?? 'reference',
+				createLocation(doc, addition.usage, contributor),
+			)
 		}
-		if (metadata && 'deprecated' in metadata) {
-			symbol.deprecated = metadata.deprecated
-		}
-		service.appendSymbolUsage(symbol, addition.usage, doc, contributor)
-	}
-
-	export function isTrimmable(symbol: LocalSymbol): boolean {
-		return !Object.keys(symbol.members ?? {}).length
-			&& !SymbolUsageTypes.some(type => symbol[type]?.length)
+		return symbol
 	}
 
 	/** Create a new local symbol table.*/
@@ -99,7 +110,7 @@ export namespace LocalSymbol {
 
 	/** Remove trimmable symbols from the given local symbol table. */
 	export function trim(table: LocalSymbolTable): void {
-		const trimMap = (map: SymbolMap) => {
+		const trimMap = (map: MutableSymbolMap<LocalSymbol>) => {
 			for (const symbol of Object.values(map)) {
 				if (symbol.members) {
 					trimMap(symbol.members)

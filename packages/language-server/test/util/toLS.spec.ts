@@ -15,12 +15,17 @@ describe('indexed document symbols', () => {
 			const util = new core.SymbolService(new core.SymbolStorage())
 			const doc = TextDocument.create('file:///current.mcfunction', 'mcfunction', 0, 'test')
 			util.contributeAs('binder', () => {
-				util.query(doc, 'function', 'current').enter({ usage: { type: 'definition' } })
+				util.query(doc, 'function', 'current').enter({
+					contribution: {},
+					usage: { type: 'definition' },
+				})
 				util.query(doc, 'function', 'current', 'child').enter({
+					contribution: {},
 					usage: { type: 'declaration' },
 				})
 				util.query(doc, 'function', 'referenceOnly').enter({ usage: { type: 'reference' } })
 				util.query('file:///other', 'function', 'other').enter({
+					contribution: {},
 					usage: { type: 'definition' },
 				})
 			})

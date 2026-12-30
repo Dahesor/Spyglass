@@ -1,13 +1,8 @@
-import type {
-	AsyncBinder,
-	BinderContext,
-	BooleanNode,
-	StateProxy,
-	StringNode,
-	SyncBinder,
-} from '@spyglassmc/core'
-import { binder } from '@spyglassmc/core'
-import { assertType, typing } from '../../utils.ts'
+import type { AsyncBinder, BooleanNode, StateProxy, StringNode, SyncBinder } from '@spyglassmc/core'
+import { binder, BinderContext, Range, SymbolNode } from '@spyglassmc/core'
+import { it } from 'node:test'
+import { TextDocument } from 'vscode-languageserver-textdocument'
+import { assertType, mockProjectData, typing } from '../../utils.ts'
 
 declare const stringAsyncBinder: AsyncBinder<StringNode>
 declare const stringSyncBinder: SyncBinder<StringNode>
@@ -38,4 +33,24 @@ typing('binder builtin.ts', () => {
 		)
 		assertType<AsyncBinder<BooleanNode | StringNode>>(any([booleanAsyncBinder, stringSyncBinder]))
 	})
+})
+
+it('contributes definitions and declarations while leaving references and implementations unpinned', t => {
+	const doc = TextDocument.create('file:///binder', 'test', 0, 'x')
+	const context = BinderContext.create(mockProjectData(), { doc })
+	for (
+		const [usageType, count] of [
+			['definition', 1],
+			['typeDefinition', 1],
+			['declaration', 1],
+			['reference', 0],
+			['implementation', 0],
+			[undefined, 0],
+		] as const
+	) {
+		const node = SymbolNode.mock(Range.create(0, 1), { category: 'test', usageType })
+		node.value = usageType ?? 'default'
+		binder.symbol(node, context)
+		t.assert.equal(node.symbol?.contributions?.length, count)
+	}
 })

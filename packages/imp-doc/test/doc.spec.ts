@@ -98,8 +98,14 @@ describe('score doc target', () => {
 				core.ParserContext.create(project, { doc }),
 			)
 			const ctx = core.CompleterContext.create(project, { doc, offset })
-			ctx.symbols.query(doc, 'objective', 'coins').enter({ usage: { type: 'declaration' } })
-			ctx.symbols.query(doc, 'score_holder', '$holder').enter({ usage: { type: 'declaration' } })
+			ctx.symbols.query(doc, 'objective', 'coins').enter({
+				contribution: {},
+				usage: { type: 'declaration' },
+			})
+			ctx.symbols.query(doc, 'score_holder', '$holder').enter({
+				contribution: {},
+				usage: { type: 'declaration' },
+			})
 			const items = completeDoc(node, ctx)
 			t.assert.deepEqual(items.map(item => item.label), expected ? [expected] : [])
 		})
@@ -309,7 +315,7 @@ describe('within visibility parameters', () => {
 					root + 'x.mcfunction',
 					'function',
 					'demo:folder/child',
-				).enter({ usage: { type: 'definition' } })
+				).enter({ contribution: {}, usage: { type: 'definition' } })
 				t.assert.deepEqual(inspect('within demo:').items.map(item => item.label), ['""'])
 				t.assert.deepEqual(inspect('within %parent/').items.map(item => item.label), [
 					'""',

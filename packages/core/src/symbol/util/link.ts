@@ -1,16 +1,22 @@
 import rfdc from 'rfdc'
-import type { GlobalSymbolTable, Symbol, SymbolMap, UnlinkedSymbolTable } from '../Symbol.js'
+import type {
+	GlobalSymbolTable,
+	MutableGlobalMap,
+	MutableGlobalSymbol,
+	MutableSymbolTable,
+	UnlinkedSymbolTable,
+} from '../Symbol.js'
 import { restoreUsages } from './location.js'
 
 export const cloneMetadata = rfdc({ circles: true })
 
 /** Attach parent links and restore usage metadata */
 export function linkOwned(table: UnlinkedSymbolTable): GlobalSymbolTable {
-	const ans = table as GlobalSymbolTable
+	const ans = table as unknown as MutableSymbolTable<MutableGlobalSymbol>
 	const linkSymbol = (
-		symbol: Symbol,
-		parentMap: SymbolMap,
-		parentSymbol: Symbol | undefined,
+		symbol: MutableGlobalSymbol,
+		parentMap: MutableGlobalMap,
+		parentSymbol: MutableGlobalSymbol | undefined,
 		category: string,
 		path: string[],
 	) => {
@@ -18,9 +24,7 @@ export function linkOwned(table: UnlinkedSymbolTable): GlobalSymbolTable {
 		symbol.identifier = path[path.length - 1]
 		symbol.path = path
 		symbol.parentMap = parentMap
-		if (!symbol.isLocal) {
-			restoreUsages(symbol)
-		}
+		restoreUsages(symbol)
 		if (parentSymbol) {
 			symbol.parentSymbol = parentSymbol
 		}
@@ -30,8 +34,8 @@ export function linkOwned(table: UnlinkedSymbolTable): GlobalSymbolTable {
 	}
 
 	const linkSymbolMap = (
-		map: SymbolMap,
-		parentSymbol: Symbol | undefined,
+		map: MutableGlobalMap,
+		parentSymbol: MutableGlobalSymbol | undefined,
 		category: string,
 		path: string[],
 	) => {

@@ -2,46 +2,61 @@ import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type { AstNode } from '../node/index.js'
 import type { RangeLike } from '../source/index.js'
 import { LocalSymbol } from './local.js'
-import type { SymbolService, SymbolTableTarget, SymbolWriteTarget } from './Service.js'
+import type { SymbolService, SymbolTableTarget } from './Service.js'
 import type {
+	MutableSymbolMap,
 	Symbol,
-	SymbolAccess,
+	SymbolAccessList,
 	SymbolContribution,
+	SymbolLocation,
 	SymbolMap,
 	SymbolMetadata,
 	SymbolUsageMetadata,
 	SymbolUsageType,
 	SymbolView,
-	VisibilityRule,
 } from './Symbol.js'
-import { SymbolSource, SymbolVisibility } from './Symbol.js'
+import {
+	createSymbolMap,
+	lookupSymbolInTable,
+	SymbolSourceType,
+	SymbolVisibility,
+} from './Symbol.js'
 import { SymbolUtil } from './util.js'
+import { canonicalContribution } from './util/view.js'
 
 export type SymbolQueryScope = SymbolTableTarget | { kind: 'lexical'; node: AstNode }
 
 export interface SymbolDeclaration {
 	node: AstNode
-	access?: SymbolAccess[]
+	access?: SymbolAccessList
+	overrideLevel?: number
 	desc?: string
 	deprecated?: boolean
 	data?: unknown
 }
 
+export interface SymbolContributionInput extends SymbolMetadata {
+	/** Omit to identify the contribution by source, document and contributor. */
+	identifier?: string
+	/** Replaces all policies if exists. */
+	access?: SymbolAccessList
+	overrideLevel?: number
+	origin?: SymbolContribution['origin']
+	sourceType?: SymbolSourceType
+}
+
 export interface SymbolAddition {
-	contributionId?: string
-	data?: SymbolMetadata & {
-		desc?: string
-		deprecated?: boolean
-		scope?: SymbolVisibility
-		/** Replaces all entries */
-		access?: SymbolAccess[]
-		visibleWithin?: VisibilityRule[]
-		origin?: SymbolContribution['origin']
-		source?: SymbolSource
-		overrideLevel?: number
-	}
+	/** Omit to preserve the symbol's current subcategory. */
+	subcategory?: string
+	/**
+	 * For global symbols, create or update a contribution and bind any accompanying
+	 * usage to it. Omit to resolve usage ownership dynamically.
+	 * Local symbols merge metadata into their single contribution.
+	 */
+	contribution?: SymbolContributionInput
 	usage?: SymbolAdditionUsage
 }
+
 export type SymbolAdditionUsage = SymbolAdditionUsageWithRange | SymbolAdditionUsageWithNode
 interface SymbolAdditionUsageBase extends SymbolUsageMetadata {
 	/**
@@ -114,6 +129,9 @@ export class SymbolQuery {
 		path: readonly string[],
 		contributor: string | undefined,
 	) {
+		if (scope.kind === 'local' && Object.getPrototypeOf(scope.table)) {
+			throw new TypeError('Use LocalSymbol.createTable() to create a local symbol table.')
+		}
 		this.#scope = scope
 		this.#category = category
 		this.path = path
@@ -138,17 +156,20 @@ export class SymbolQuery {
 		}
 		if (this.path.length) {
 			for (const table of LocalSymbol.getLocalsToRoot(this.#scope.node)) {
-				if (SymbolUtil.own(SymbolUtil.own(table, this.category), this.path[0])) {
+				if (table[this.category]?.[this.path[0]]) {
 					return { kind: 'local', table }
 				}
 			}
 		}
-		return { kind: 'global', table: this.service.storage.global }
+		return { kind: 'global' }
 	}
 
 	/** The symbol at the queried path, regardless of visibility*/
 	get #rawSymbol(): Symbol | undefined {
-		return SymbolUtil.lookupInTable(this.#target.table, this.category, this.path).symbol
+		const target = this.#target
+		return target.kind === 'local'
+			? lookupSymbolInTable(target.table, this.category, this.path).symbol
+			: this.service.storage.lookup(this.category, this.path).symbol
 	}
 
 	/** The entire symbol at the queried path if it is visible from the query's context*/
@@ -161,41 +182,33 @@ export class SymbolQuery {
 		return this.symbol
 	}
 
-	/** The symbol's view from the query's context */
+	/** The symbol's view from this query's context */
 	get symbolView(): SymbolView | undefined {
 		return this.service.resolve(this.#rawSymbol, this.#uri)
 	}
 
-	/**
-	 * The members available for visibility checks, with lexical shadowing applied.
-	 */
 	get #candidates(): SymbolMap {
 		if (this.path.length) {
-			return this.symbol?.members ?? {}
+			return this.symbol?.members ?? createSymbolMap()
 		}
-		const base = SymbolUtil.own<SymbolMap | undefined>(this.#target.table, this.category) ?? {}
+		const table = this.#scope.kind === 'local' ? this.#scope.table : this.service.storage.global
+		const base = table[this.category] ?? createSymbolMap()
 		if (this.#scope.kind !== 'lexical') {
 			return base
 		}
-		let result = base
+		let result: MutableSymbolMap<Symbol> | undefined
 		for (const local of [...LocalSymbol.getLocalsToRoot(this.#scope.node)].reverse()) {
-			const members = SymbolUtil.own(local, this.category)
-			if (!members) {
-				continue
-			}
-			if (result === base) {
-				result = { ...base }
-			}
-			for (const [key, symbol] of Object.entries(members)) {
-				SymbolUtil.put(result, key, symbol)
+			const members = local[this.category]
+			if (members) {
+				result ??= Object.assign(createSymbolMap(), base)
+				Object.assign(result, members)
 			}
 		}
-		return result
+		return result ?? base
 	}
 
 	/**
-	 * Members visible from the query's context, keyed by identifier.
-	 * If the path is empty, returns the visible top-level symbols of the queried category.
+	 * @returns Member symbols visible from the query's context, keyed by identifier.
 	 */
 	get visibleMembers(): SymbolMap {
 		return this.service.filterVisibleSymbolsInMap(this.#uri, this.#candidates)
@@ -324,67 +337,65 @@ export class SymbolQuery {
 		return this.else(() => this.resolveAlias())
 	}
 
-	#getWriteTarget({ table, kind }: SymbolTableTarget): SymbolWriteTarget {
-		const { category, path } = this
-		const { parentMap, parentSymbol } = SymbolUtil.lookupInTable(table, category, path)
-		const map = parentMap ?? (path.length === 1
-			? SymbolUtil.ensureCategory(table, category)
-			: parentSymbol
-			? parentSymbol.members ??= {}
-			: undefined)
-		if (!map || !path.length) {
-			throw new Error(`Could not find the map for “${category}.${path.join('/')}”`)
-		}
-		return { kind, map, parentSymbol, category, path, identifier: path[path.length - 1] }
-	}
-
 	/**
-	 * Enters the target symbol.
+	 * Create or update the symbol and bind the supplied usage node to it.
 	 *
-	 * @throws If the parent of this symbol doesn't exist either.
+	 * @throws If the path is empty, the parent is missing, or a local symbol
+	 * receives global-only contribution fields.
 	 */
 	@delayModeSupport
 	enter(addition: SymbolAddition): this {
 		const target = this.#target
-
-		const { data, contributionId } = addition
-		if (
-			target.kind === 'local'
-			&& (contributionId !== undefined || data?.access || data?.scope !== undefined
-				|| data?.source !== undefined || data?.overrideLevel !== undefined
-				|| data?.visibleWithin || data?.origin)
-		) {
-			throw new Error('Local symbols do not support global contributions.')
+		const symbol = target.kind === 'local'
+			? LocalSymbol.enter(
+				target.table,
+				this.category,
+				this.path,
+				addition,
+				this.#doc,
+				this.#currentContributor,
+			)
+			: this.service.storage.enter(
+				this.category,
+				this.path,
+				addition,
+				this.#doc,
+				this.#currentContributor,
+			)
+		if (addition.usage?.node) {
+			addition.usage.node.symbol = symbol
 		}
-		this.service.enterMap(
-			this.#getWriteTarget(target),
-			addition,
-			this.#doc,
-			this.#currentContributor,
-		)
 		return this
 	}
 
 	declare({ node, access, ...metadata }: SymbolDeclaration): this {
 		return this.enter({
-			contributionId: JSON.stringify([
-				'doc',
-				this.#uri,
-				this.#currentContributor,
-				node.range.start,
-			]),
-			data: {
+			contribution: {
+				identifier: JSON.stringify([
+					'doc',
+					this.#uri,
+					this.#currentContributor,
+					node.range.start,
+				]),
 				...metadata,
-				source: SymbolSource.Explicit,
+				sourceType: SymbolSourceType.Explicit,
 				access: access ?? [{ visibility: SymbolVisibility.Public }],
 			},
 			usage: { type: 'declaration', node },
 		})
 	}
 
-	/** Create or amend a named contribution, optionally pinning a location to it. */
-	enterContribution(identifier: string, addition: SymbolAddition): this {
-		return this.enter({ ...addition, contributionId: identifier })
+	/**
+	 * Replaces the data returned by {@link SymbolUtil.getCanonicalData} while preserving
+	 * its owner. Does nothing if the symbol has no visible public contribution.
+	 */
+	@delayModeSupport
+	amendCanonicalData(data: unknown): this {
+		const contribution = canonicalContribution(this.symbol)
+		if (contribution) {
+			this.enter({ contribution: { identifier: contribution.identifier, data } })
+		}
+		return this
 	}
 
 	/**
@@ -420,7 +431,7 @@ export class SymbolQuery {
 			if (result === symbol) {
 				return this
 			}
-			this.#scope = { kind: 'global', table: this.service.storage.global }
+			this.#scope = { kind: 'global' }
 			this.path = result.path
 			this.#category = result.category
 		}
@@ -435,7 +446,7 @@ export class SymbolQuery {
 	 * @param identifier The member's identifier.
 	 * @param fn The callback that receives the member query.
 	 * @returns The current query.
-	 * @throws If the current path is non-empty and the parent symbol does not exist or is not visible.
+	 * @throws If the current path is not empty and the parent symbol does not exist or is not visible.
 	 */
 	member(identifier: string, fn: QueryMemberCallback): this
 	member(doc: TextDocument | string, identifier: string, fn: QueryMemberCallback): this

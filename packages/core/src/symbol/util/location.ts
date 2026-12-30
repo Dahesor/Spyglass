@@ -1,5 +1,30 @@
 import { StateProxy } from '../../common/StateProxy.js'
-import type { SymbolLocation, SymbolUsages } from '../Symbol.js'
+import type {
+	GlobalSymbol,
+	MutableGlobalSymbol,
+	MutableSymbolUsages,
+	SymbolLocation,
+	SymbolUsages,
+	SymbolUsageType,
+} from '../Symbol.js'
+import { SymbolUsageTypes } from '../Symbol.js'
+
+export function hasUsages(usages: SymbolUsages): boolean {
+	for (const type of SymbolUsageTypes) {
+		if (usages[type]?.length) {
+			return true
+		}
+	}
+	return false
+}
+
+export function appendUsage(
+	usages: MutableSymbolUsages,
+	type: SymbolUsageType,
+	location: SymbolLocation,
+): void {
+	;(usages[type] ??= []).push(location)
+}
 
 type InternalUsageMetadata =
 	// contribution within this project
@@ -43,7 +68,9 @@ export function storeUsages(usages: SymbolUsages): SymbolUsages {
 }
 
 /** Restore bindings on an owned copy, leaving the caller's cache untouched. */
-export function restoreUsages(usages: SymbolUsages): void {
+export function restoreUsages(symbol: MutableGlobalSymbol): void {
+	const { usages } = symbol
+	const hasContribution = contributionLookup(symbol)
 	for (const locations of Object.values(usages)) {
 		for (let i = 0; i < locations.length; i++) {
 			const stored: StoredSymbolLocation = locations[i]

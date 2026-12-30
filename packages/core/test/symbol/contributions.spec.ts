@@ -1,7 +1,8 @@
 import {
 	SymbolService,
-	SymbolSource as Provider,
+	SymbolSourceType as Provider,
 	SymbolStorage,
+	SymbolUsageTypes,
 	SymbolVisibility as Scope,
 } from '@spyglassmc/core'
 import type { SymbolAccessList, SymbolAddition, SymbolVisibility } from '@spyglassmc/core'
@@ -16,9 +17,10 @@ function add(
 	scope: SymbolVisibility,
 	overrideLevel = 0,
 ) {
-	service.query(uri, 'tag', 'test').enterContribution(identifier, {
-		data: {
-			source: Provider.Regular,
+	service.query(uri, 'tag', 'test').enter({
+		contribution: {
+			identifier,
+			sourceType: Provider.Regular,
 			desc: identifier,
 			overrideLevel,
 			access: [
@@ -33,6 +35,21 @@ function add(
 }
 
 describe('symbol contributions and visibility', () => {
+	it('only creates a contribution when requested, regardless of usage type', t => {
+		const storage = new SymbolStorage()
+		for (const type of SymbolUsageTypes) {
+			const symbol = storage.enter('tag', [type], { usage: { type } }, uri)
+			t.assert.equal(symbol.contributions.length, 0)
+			t.assert.equal(symbol.usages[type]?.length, 1)
+			storage.enter('tag', [type], { contribution: {} }, uri)
+			t.assert.equal(symbol.contributions.length, 1)
+			t.assert.equal(symbol.usages[type]?.length, 1)
+			storage.enter('tag', [type], { contribution: { desc: type } }, uri)
+			t.assert.equal(symbol.contributions.length, 1)
+			t.assert.equal(symbol.contributions[0].desc, type)
+		}
+	})
+
 	typing('requires nonempty policies and rules only for restricted visibility', () => {
 		// @ts-expect-error Local visibility is not a global access policy.
 		assertType<SymbolAccessList>([{ visibility: -1 }])
@@ -45,7 +62,7 @@ describe('symbol contributions and visibility', () => {
 		// @ts-expect-error A public policy cannot be restricted.
 		assertType<SymbolAccessList>([{ visibility: Scope.Public, visibleWithin: [{ glob: '*' }] }])
 		// @ts-expect-error Visibility belongs to an access policy.
-		assertType<SymbolAddition>({ data: { scope: Scope.Internal } })
+		assertType<SymbolAddition>({ contribution: { scope: Scope.Internal } })
 		// @ts-expect-error All policies on a contribution share one override level.
 		assertType<SymbolAccessList>([{ visibility: Scope.Public, overrideLevel: 1 }])
 	})
@@ -55,7 +72,7 @@ describe('symbol contributions and visibility', () => {
 		const query = service.query(uri, 'tag', 'test')
 		const first = { visibility: Scope.Private, visibleWithin: [{ glob: uri }] } as const
 		const second = { visibility: Scope.Private, visibleWithin: [{ glob: outside }] } as const
-		query.enter({ data: { access: [first, second], desc: 'shared' } })
+		query.enter({ contribution: { access: [first, second], desc: 'shared' } })
 		t.assert.equal(service.query(outside, 'tag', 'test').symbolView?.desc, 'shared')
 		t.assert.equal(first.visibleWithin.length, 1)
 	})
@@ -67,14 +84,14 @@ describe('symbol contributions and visibility', () => {
 			{ visibility: Scope.Private, visibleWithin: [{ glob: uri }] },
 			{ visibility: Scope.Protected, visibleWithin: [{ glob: outside }] },
 		]
-		query.enterContribution('base', { data: { access, desc: 'base', overrideLevel: 1 } })
-		query.enterContribution('other', { data: { access, desc: 'other' } })
+		query.enter({ contribution: { identifier: 'base', access, desc: 'base', overrideLevel: 1 } })
+		query.enter({ contribution: { identifier: 'other', access, desc: 'other' } })
 		const descriptions = () =>
 			[uri, outside].map(doc => service.query(doc, 'tag', 'test').symbolView?.desc)
 		t.assert.deepEqual(descriptions(), ['base', 'base'])
-		query.enterContribution('other', { data: { overrideLevel: 2 } })
+		query.enter({ contribution: { identifier: 'other', overrideLevel: 2 } })
 		t.assert.deepEqual(descriptions(), ['other', 'other'])
-		query.enterContribution('other', { data: { overrideLevel: undefined } })
+		query.enter({ contribution: { identifier: 'other', overrideLevel: undefined } })
 		t.assert.deepEqual(descriptions(), ['base', 'base'])
 	})
 
@@ -123,10 +140,18 @@ describe('symbol contributions and visibility', () => {
 	it('defers contribution creation and chained updates until delayed edits commit', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const delayed = service.cloneDelayed()
-		delayed.query(uri, 'tag', 'test').enterContribution('doc', {
-			data: { source: Provider.Regular, access: [{ visibility: Scope.Public }], desc: 'first' },
+		delayed.query(uri, 'tag', 'test').enter({
+			contribution: {
+				identifier: 'doc',
+				sourceType: Provider.Regular,
+				access: [{ visibility: Scope.Public }],
+				desc: 'first',
+			},
 			usage: { type: 'declaration' },
-		}).enterContribution('doc', { data: { desc: 'updated' }, usage: { type: 'reference' } })
+		}).enter({
+			contribution: { identifier: 'doc', desc: 'updated' },
+			usage: { type: 'reference' },
+		})
 		t.assert.equal(service.storage.global.tag, undefined)
 		delayed.applyDelayedEdits()
 		t.assert.equal(
@@ -146,8 +171,8 @@ describe('symbol contributions and visibility', () => {
 	it('does not leak abandoned delayed updates', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const symbol = add(service, 'first', Scope.Public)
-		service.cloneDelayed().query(uri, 'tag', 'test').enterContribution('first', {
-			data: { desc: 'abandoned' },
+		service.cloneDelayed().query(uri, 'tag', 'test').enter({
+			contribution: { identifier: 'first', desc: 'abandoned' },
 			usage: { type: 'reference' },
 		})
 		t.assert.equal(service.viewFromContext(symbol, uri)?.desc, 'first')

@@ -236,7 +236,7 @@ describe('mcdoc runtime checker', () => {
 				}
 				const binderCtx = core.BinderContext.create(project, { doc })
 				binderCtx.symbols.query(doc, 'mcdoc', '::test').enter({
-					data: { data: { nextAnonymousIndex: 0 } },
+					contribution: { data: { nextAnonymousIndex: 0 } },
 					usage: { type: 'definition' },
 				})
 				await binder(parseResult, { ...binderCtx, moduleIdentifier: '::test' })

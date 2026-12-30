@@ -21,8 +21,8 @@ export namespace SymbolImport {
 		) {
 			return undefined
 		}
-		const imported = service.lookup(symbol.category, symbol.path).symbol
-		if (!imported || imported.isLocal || imported === symbol) {
+		const imported = service.storage.lookup(symbol.category, symbol.path).symbol
+		if (!imported || imported === symbol) {
 			return undefined
 		}
 		const contribution = source.contribution

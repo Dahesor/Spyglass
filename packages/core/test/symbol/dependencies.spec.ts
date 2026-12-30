@@ -2,7 +2,7 @@ import {
 	LocalSymbol,
 	SymbolImport,
 	SymbolService,
-	SymbolSource as Provider,
+	SymbolSourceType as Provider,
 	SymbolStorage,
 	SymbolTable,
 	SymbolVisibility as Scope,
@@ -21,29 +21,27 @@ function dependency() {
 	return symbols.storage
 }
 function declarePrivate(symbols: SymbolService) {
-	symbols.query('file:///project/private/doc.mcfunction', 'function', 'shared').enterContribution(
-		'private-doc',
-		{
-			data: {
-				source: Provider.Explicit,
-				access: [{
-					visibility: Scope.Private,
-					visibleWithin: [{ glob: 'file:///project/private/**' }],
-				}],
-				desc: 'local private',
-			},
-			usage: { type: 'declaration' },
+	symbols.query('file:///project/private/doc.mcfunction', 'function', 'shared').enter({
+		contribution: {
+			identifier: 'private-doc',
+			sourceType: Provider.Explicit,
+			access: [{
+				visibility: Scope.Private,
+				visibleWithin: [{ glob: 'file:///project/private/**' }],
+			}],
+			desc: 'local private',
 		},
-	)
+		usage: { type: 'declaration' },
+	})
 }
 
 describe('dependency symbol exports', () => {
 	it('shares existing and newly bound mcdoc names while keeping dependency symbols isolated', t => {
 		const project = new SymbolService(new SymbolStorage(undefined, mockResourceLocation))
 		const usage = { type: 'definition' } as const
-		project.query(inside, 'mcdoc', '::types').enter({ usage })
+		project.query(inside, 'mcdoc', '::types').enter({ contribution: {}, usage })
 		const dependency = new SymbolService(project.storage.createDependencyStorage())
-		project.query(inside, 'mcdoc/dispatcher', 'demo:event').enter({ usage })
+		project.query(inside, 'mcdoc/dispatcher', 'demo:event').enter({ contribution: {}, usage })
 		t.assert.equal(dependency.storage.resolveResourceLocation, mockResourceLocation)
 		t.assert.equal(dependency.query(inside, 'mcdoc', '::types').symbolView?.definition?.length, 1)
 		t.assert.equal(
@@ -51,7 +49,7 @@ describe('dependency symbol exports', () => {
 			1,
 		)
 		t.assert.equal(dependency.getSymbolsInFile(inside).length, 0)
-		dependency.query(outside, 'function', 'shared').enter({ usage })
+		dependency.query(outside, 'function', 'shared').enter({ contribution: {}, usage })
 		t.assert.equal(project.query(inside, 'function', 'shared').symbol, undefined)
 		const exported = dependency.storage.getDependencyExports('package')
 		t.assert.deepEqual(Object.keys(exported), ['function'])
@@ -62,7 +60,10 @@ describe('dependency symbol exports', () => {
 		SymbolImport.replaceDependencySymbols(project, dependency(), 'package')
 		const query = project.query(inside, 'function', 'shared').enter({ usage: {} })
 		const source = new SymbolService(project.storage.createDependencyStorage())
-		source.query(outside, 'function', 'new').enter({ usage: { type: 'definition' } })
+		source.query(outside, 'function', 'new').enter({
+			contribution: {},
+			usage: { type: 'definition' },
+		})
 		const branch = project.cloneDelayed()
 		SymbolImport.replaceDependencySymbols(branch, source.storage, 'package')
 		t.assert.equal(query.symbolView?.definition?.length, 1)
@@ -88,10 +89,10 @@ describe('dependency symbol exports', () => {
 		t.assert.deepEqual(symbols.storage.global, {})
 		branch.applyDelayedEdits()
 		branch.applyDelayedEdits()
-		const symbol = symbols.lookup('function', ['shared']).symbol!
+		const symbol = symbols.storage.lookup('function', ['shared']).symbol!
 		t.assert.equal(symbols.viewFromContext(symbol, outside)?.definition?.length, 1)
 		SymbolImport.removeDependencySymbols(symbols, 'second')
-		t.assert.equal(symbols.lookup('function', ['shared']).symbol, undefined)
+		t.assert.equal(symbols.storage.lookup('function', ['shared']).symbol, undefined)
 	})
 	it('does not relocate imported command implementations into a local private doc', t => {
 		const source = new SymbolService(new SymbolStorage())
@@ -175,9 +176,10 @@ describe('dependency symbol exports', () => {
 				['namespace', Scope.Protected],
 			] as const
 		) {
-			source.query('file:///dependency/doc', 'function', name).enterContribution(name, {
-				data: {
-					source: Provider.Regular,
+			source.query('file:///dependency/doc', 'function', name).enter({
+				contribution: {
+					identifier: name,
+					sourceType: Provider.Regular,
 					access: [
 						scope === Scope.Private || scope === Scope.Protected
 							? {
@@ -220,7 +222,11 @@ describe('dependency symbol exports', () => {
 	it('keeps Internal ahead of imported Public and does not duplicate usages on reimport', t => {
 		const symbols = new SymbolService(new SymbolStorage())
 		symbols.query(inside, 'function', 'shared').enter({
-			data: { access: [{ visibility: Scope.Internal }], desc: 'local', data: 'local data' },
+			contribution: {
+				access: [{ visibility: Scope.Internal }],
+				desc: 'local',
+				data: 'local data',
+			},
 			usage: { type: 'declaration' },
 		})
 		const exported = dependency().getDependencyExports('package')
@@ -235,7 +241,7 @@ describe('dependency symbol exports', () => {
 	it('removes metadata-only imports and preserves the remaining package', t => {
 		const source = new SymbolService(new SymbolStorage())
 		source.query('file:///dependency/doc', 'item', 'metadata').enter({
-			data: { desc: 'documentation' },
+			contribution: { desc: 'documentation' },
 		})
 		const symbols = new SymbolService(new SymbolStorage())
 		for (const checksum of ['first', 'second']) {
@@ -251,14 +257,14 @@ describe('dependency symbol exports', () => {
 	})
 	it('exports only public members of a symbol', t => {
 		const source = new SymbolService(new SymbolStorage())
-		source.query(inside, 'test', 'parent').enter({ data: { desc: 'parent' } })
+		source.query(inside, 'test', 'parent').enter({ contribution: { desc: 'parent' } })
 			.member(
 				'public',
-				query => query.enter({ data: { access: [{ visibility: Scope.Public }] } }),
+				query => query.enter({ contribution: { access: [{ visibility: Scope.Public }] } }),
 			)
 			.member(
 				'internal',
-				query => query.enter({ data: { access: [{ visibility: Scope.Internal }] } }),
+				query => query.enter({ contribution: { access: [{ visibility: Scope.Internal }] } }),
 			)
 		const exported = source.storage.getDependencyExports('package')
 		const parent = exported['test']!['parent']

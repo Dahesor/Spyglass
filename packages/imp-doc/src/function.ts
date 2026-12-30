@@ -1,4 +1,4 @@
-import * as core from '@spyglassmc/core'
+import type * as core from '@spyglassmc/core'
 
 export function getCurrentFunctionID(ctx: core.ProcessorContext): string | undefined {
 	const privateIdentifier = ctx.meta.getCustom<Map<string, string>>('impdoc:private_function')
@@ -10,11 +10,11 @@ export function getCurrentFunctionID(ctx: core.ProcessorContext): string | undef
 		if (symbol.category !== 'function') {
 			continue
 		}
-		const owner = core.SymbolUtil.getUsages(symbol)
+		const { usages } = symbol
 		const isCurrentFile = (location: core.SymbolLocation) =>
 			location.uri === ctx.doc.uri
 			&& (location.fromFile || location.contributor === 'uri_binder')
-		if (owner.definition?.some(isCurrentFile) || owner.implementation?.some(isCurrentFile)) {
+		if (usages.definition?.some(isCurrentFile) || usages.implementation?.some(isCurrentFile)) {
 			return symbol.identifier
 		}
 	}
@@ -29,9 +29,9 @@ export function restoreFunctionDefinition(ctx: core.BinderContext): void {
 	)!.get('uris')!
 	const identifier = privateFunctions.get(ctx.doc.uri)
 	if (identifier) {
-		const symbol = ctx.symbols.lookup('function', [identifier]).symbol
+		const symbol = ctx.symbols.storage.lookup('function', [identifier]).symbol
 		const restored = symbol
-			&& core.SymbolUtil.getUsages(symbol).definition?.some(location =>
+			&& symbol.usages.definition?.some(location =>
 				location.uri === ctx.doc.uri && location.contributor === 'uri_binder'
 				&& location.fromFile
 			)

@@ -449,47 +449,53 @@ exports[`mcdoc __fixture__ > duplicated path with explicit use statement binding
             "path": [
               "::client::ReboundUsed"
             ],
-            "data": {
-              "target": [
-                "used",
-                "Used"
+            "contributions": [
+              {
+                "data": {
+                  "target": [
+                    "used",
+                    "Used"
+                  ]
+                }
+              }
+            ],
+            "usages": {
+              "definition": [
+                {
+                  "uri": "file:///client.mcdoc",
+                  "range": {
+                    "start": 25,
+                    "end": 36
+                  },
+                  "posRange": {
+                    "start": {
+                      "line": 0,
+                      "character": 25
+                    },
+                    "end": {
+                      "line": 0,
+                      "character": 36
+                    }
+                  },
+                  "fullRange": {
+                    "start": 0,
+                    "end": 38
+                  },
+                  "fullPosRange": {
+                    "start": {
+                      "line": 0,
+                      "character": 0
+                    },
+                    "end": {
+                      "line": 2,
+                      "character": 0
+                    }
+                  },
+                  "contributor": "binder"
+                }
               ]
             },
-            "subcategory": "use_statement_binding",
-            "definition": [
-              {
-                "uri": "file:///client.mcdoc",
-                "range": {
-                  "start": 25,
-                  "end": 36
-                },
-                "posRange": {
-                  "start": {
-                    "line": 0,
-                    "character": 25
-                  },
-                  "end": {
-                    "line": 0,
-                    "character": 36
-                  }
-                },
-                "fullRange": {
-                  "start": 0,
-                  "end": 38
-                },
-                "fullPosRange": {
-                  "start": {
-                    "line": 0,
-                    "character": 0
-                  },
-                  "end": {
-                    "line": 2,
-                    "character": 0
-                  }
-                },
-                "contributor": "binder"
-              }
-            ]
+            "subcategory": "use_statement_binding"
           }
         }
       },

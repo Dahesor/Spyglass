@@ -440,7 +440,7 @@ describe('\\N{…} completion', () => {
 				] as const
 			) {
 				symbols.query(UnicodeDataUri, 'unicode-name', name).enter({
-					data: {
+					contribution: {
 						data: {
 							codepoint,
 							source: 'unicode',

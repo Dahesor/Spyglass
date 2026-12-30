@@ -5,6 +5,7 @@ export function register(bench: BenchContext): void {
 	const service = new SymbolService(new SymbolStorage())
 	for (let i = 0; i < 20_000; i++) {
 		service.query(`file:///symbol${i}`, 'test', `symbol${i}`).enter({
+			contribution: {},
 			usage: { type: 'definition' },
 		})
 	}
@@ -45,6 +46,7 @@ export function register(bench: BenchContext): void {
 	})
 	bench.add('symbol indexed file cleanup in 20000 symbols', () => {
 		service.query('file:///temporary', 'test', 'temporary').enter({
+			contribution: {},
 			usage: { type: 'definition' },
 		})
 		service.clear({ uri: 'file:///temporary' })

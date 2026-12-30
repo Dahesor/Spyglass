@@ -16,7 +16,11 @@ export function declareDocSymbol(
 	ctx: core.BinderContext,
 ): core.SymbolQuery {
 	const [first, ...rest] = node.access ?? defaultAccess
-	const data = { desc: node.description ?? '', deprecated: node.deprecated, data: node.symbolData }
+	const contribution = {
+		desc: node.description ?? '',
+		deprecated: node.deprecated,
+		data: node.symbolData,
+	}
 	if (first.visibility === 'local') {
 		return core.LocalSymbol.queryInsideScope(
 			ctx.symbols,
@@ -24,13 +28,13 @@ export function declareDocSymbol(
 			core.LocalSymbolVisibility.File,
 			category,
 			identifier,
-		).enter({ data, usage: { type: 'declaration', node: field } })
+		).enter({ contribution, usage: { type: 'declaration', node: field } })
 	}
 	return ctx.symbols.query(ctx.doc, category, identifier).declare({
 		node: field,
 		access: [first, ...rest],
 		overrideLevel: node.overrideLevel,
-		...data,
+		...contribution,
 	})
 }
 

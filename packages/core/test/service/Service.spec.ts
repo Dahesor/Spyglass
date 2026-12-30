@@ -9,7 +9,7 @@ import {
 	SymbolImport,
 	SymbolNode,
 	SymbolService,
-	SymbolSource,
+	SymbolSourceType,
 	SymbolStorage,
 	SymbolTable,
 	SymbolVisibility,
@@ -31,9 +31,7 @@ function setup(t: { after: (fn: () => Promise<unknown>) => void }) {
 		},
 	})
 	t.after(() => service.project.close())
-	new SymbolService(service.project.symbolStorage).query(doc, 'function', 'demo:name').enter({
-		data: {},
-	})
+	new SymbolService(service.project.symbolStorage).query(doc, 'function', 'demo:name').enter({})
 	const symbol = service.project.symbolStorage.global.function!['demo:name']
 	return { service, symbol }
 }
@@ -58,7 +56,10 @@ function addLocation(
 	target = 'file:///pack/' + type + '.mcfunction',
 ) {
 	new SymbolService(service.project.symbolStorage).query(target, 'function', 'demo:name')
-		.enter({ usage: { type } })
+		.enter({
+			contribution: type === 'reference' || type === 'implementation' ? undefined : {},
+			usage: { type },
+		})
 }
 
 describe('Service.getDefinitionLocations()', () => {
@@ -73,9 +74,10 @@ describe('Service.getDefinitionLocations()', () => {
 				'name',
 			)
 			const dependency = new SymbolService(new SymbolStorage(undefined, mockResourceLocation))
-			dependency.query(declarationDoc, 'objective', 'aaaaaa').enterContribution('doc', {
-				data: {
-					source: SymbolSource.Explicit,
+			dependency.query(declarationDoc, 'objective', 'aaaaaa').enter({
+				contribution: {
+					identifier: 'doc',
+					sourceType: SymbolSourceType.Explicit,
 					origin: { uri: declarationDoc.uri },
 					access: [
 						scope === SymbolVisibility.Protected
@@ -151,10 +153,11 @@ describe('Service.getDefinitionLocations()', () => {
 		const { service } = setup(t)
 		const makeDependency = (uri: string) => {
 			const symbols = new SymbolService(new SymbolStorage())
-			symbols.query(uri, 'objective', 'aaaaaa').enterContribution('doc', {
-				data: {
+			symbols.query(uri, 'objective', 'aaaaaa').enter({
+				contribution: {
+					identifier: 'doc',
 					access: [{ visibility: SymbolVisibility.Public }],
-					source: SymbolSource.Explicit,
+					sourceType: SymbolSourceType.Explicit,
 					origin: { uri },
 				},
 				usage: { type: 'declaration' },
@@ -219,7 +222,7 @@ describe('Service.getDefinitionLocations()', () => {
 		addLocation(service, 'implementation')
 		new SymbolService(service.project.symbolStorage).query(doc, 'function', 'demo:alias')
 			.enter({
-				data: { relations: { aliasOf: { category: 'function', path: ['demo:name'] } } },
+				contribution: { relations: { aliasOf: { category: 'function', path: ['demo:name'] } } },
 			})
 		const alias = service.project.symbolStorage.global.function!['demo:alias']
 		t.assert.equal(

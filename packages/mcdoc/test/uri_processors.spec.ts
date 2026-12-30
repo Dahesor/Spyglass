@@ -11,10 +11,11 @@ describe('mcdoc uriBinder()', () => {
 		const ctx = UriBinderContext.create(project)
 		ctx.symbols.contributeAs('uri_binder', () => uriBinder([uri], ctx))
 		ctx.symbols.contributeAs('binder', () => {
-			ctx.symbols.query(docUri, 'mcdoc', '::example').enterContribution('doc', {
-				data: {
+			ctx.symbols.query(docUri, 'mcdoc', '::example').enter({
+				contribution: {
+					identifier: 'doc',
 					access: [{ visibility: 0, visibleWithin: [{ glob: '**/private/**' }] }],
-					source: 0,
+					sourceType: 0,
 				},
 				usage: { type: 'declaration' },
 			})

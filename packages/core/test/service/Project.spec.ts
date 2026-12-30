@@ -11,7 +11,7 @@ import {
 	Project,
 	resourceLocation,
 	SymbolService,
-	SymbolSource,
+	SymbolSourceType,
 	SymbolTable,
 	SymbolUtil,
 	UriStore,
@@ -138,6 +138,7 @@ describe('Project', () => {
 					await gate
 				}
 				ctx.symbols.query(ctx.doc, 'test', node.value).enter({
+					contribution: {},
 					usage: { type: 'definition', node },
 				})
 			})
@@ -162,7 +163,7 @@ describe('Project', () => {
 		const { project } = await setup({ '/root/local.spyglasstest': 'foo' }, [({ meta }) => {
 			meta.registerBinder<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query(ctx.doc, 'test', 'shared').enter({
-					data: { desc: ctx.doc.uri },
+					contribution: { desc: ctx.doc.uri },
 					usage: { type: 'definition', node },
 				})
 			})
@@ -244,12 +245,14 @@ describe('Project', () => {
 			})
 			meta.registerBinder<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query(ctx.doc, 'function', ctx.doc.uri).enter({
+					contribution: {},
 					usage: { type: 'definition' },
 				})
 				node.symbol = ctx.symbols.storage.global.function![ctx.doc.uri]
 			})
 			meta.registerChecker<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query(ctx.doc, 'random_sequence', 'demo:checked').enter({
+					contribution: {},
 					usage: { type: 'definition', range: node.range },
 				})
 			})
@@ -333,17 +336,18 @@ describe('Project', () => {
 					)
 					const usage = { type: 'declaration' as const }
 					if (node.value === 'private') {
-						query.enterContribution('private', {
-							data: {
-								source: 0,
+						query.enter({
+							contribution: {
+								identifier: 'private',
+								sourceType: 0,
 								access: [{ visibility: 0, visibleWithin: [{ glob: '**/dependency/**' }] }],
 							},
 							usage,
 						})
 					} else {
 						query.enter({
-							data: {
-								source: SymbolSource.Explicit,
+							contribution: {
+								sourceType: SymbolSourceType.Explicit,
 								access: [{ visibility: node.value === 'public' ? 3 : 2 }],
 							},
 							usage,
@@ -382,7 +386,7 @@ describe('Project', () => {
 			})
 			meta.registerBinder<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query(ctx.doc, 'function', 'demo:duplicate').enter({
-					data: { desc: node.value },
+					contribution: { desc: node.value },
 					usage: { type: 'definition' },
 				})
 			})
@@ -446,7 +450,7 @@ describe('Project', () => {
 			})
 			meta.registerBinder<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query(ctx.doc, 'function', 'demo:cached').enter({
-					data: { desc: node.value },
+					contribution: { desc: node.value },
 					usage: { type: 'definition' },
 				})
 			})
@@ -496,12 +500,13 @@ describe('Project', () => {
 			})
 			meta.registerBinder<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query(ctx.doc, 'test', fileUtil.basename(ctx.doc.uri)).enter({
-					data: { access: [{ visibility: 3 }], desc: node.value },
+					contribution: { access: [{ visibility: 3 }], desc: node.value },
 					usage: { type: 'declaration', node },
 				})
 			})
 			meta.registerChecker<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query({ doc: ctx.doc, node }, 'objective', 'calc.dnt').enter({
+					contribution: {},
 					usage: { type: 'definition', node },
 				})
 			})
@@ -545,6 +550,7 @@ describe('Project', () => {
 			})
 			meta.registerBinder<LiteralNode>('literal', (node, ctx) => {
 				ctx.symbols.query({ doc: ctx.doc, node }, 'objective', 'external').enter({
+					contribution: {},
 					usage: { type: 'definition', node },
 				})
 			})
@@ -613,8 +619,8 @@ describe('Project', () => {
 					|| (name === 'shared' && ctx.doc.uri.startsWith(ProjectRoot))
 				) {
 					query.enter({
-						data: {
-							source: SymbolSource.Explicit,
+						contribution: {
+							sourceType: SymbolSourceType.Explicit,
 							access: [{ visibility: 2 }],
 							desc: 'internal base',
 							data: 'internal data',
@@ -623,8 +629,8 @@ describe('Project', () => {
 					})
 				} else if (name === 'public' || name === 'shared') {
 					query.enter({
-						data: {
-							source: SymbolSource.Explicit,
+						contribution: {
+							sourceType: SymbolSourceType.Explicit,
 							access: [{ visibility: 3 }],
 							desc: 'public base',
 						},
@@ -632,26 +638,28 @@ describe('Project', () => {
 					})
 				}
 				if (name.startsWith('namespace_') || name === 'private') {
-					query.enterContribution(`private:${ctx.doc.uri}`, {
-						data: {
+					query.enter({
+						contribution: {
+							identifier: `private:${ctx.doc.uri}`,
 							access: [{
 								visibility: 0,
 								visibleWithin: [{ glob: 'file:///dependency/**' }],
 							}],
-							source: 0,
+							sourceType: 0,
 						},
 						usage: { type: 'declaration', node },
 					})
 				}
 				if (name.startsWith('namespace_')) {
-					query.enterContribution(`namespace:${ctx.doc.uri}`, {
-						data: {
+					query.enter({
+						contribution: {
+							identifier: `namespace:${ctx.doc.uri}`,
 							access: [{
 								visibility: 1,
 								visibleWithin: [{ namespace: 'demo', glob: '**/data/demo/**' }],
 							}],
 							desc: 'namespace documentation',
-							source: 0,
+							sourceType: 0,
 						},
 						usage: { type: 'declaration', node },
 					})
@@ -762,9 +770,10 @@ describe('Project', () => {
 					'function',
 					'demo:public',
 				)
-					.enterContribution('local-doc', {
-						data: {
-							source: 0,
+					.enter({
+						contribution: {
+							identifier: 'local-doc',
+							sourceType: 0,
 							access: [{
 								visibility: 0,
 								visibleWithin: [{ glob: `${ProjectRoot}private/**` }],
@@ -855,10 +864,11 @@ describe('Project', () => {
 					'function',
 					'demo:example',
 				)
-					.enterContribution('private', {
-						data: {
+					.enter({
+						contribution: {
+							identifier: 'private',
 							access: [{ visibility: 0, visibleWithin: [{ glob: '**/private/**' }] }],
-							source: 0,
+							sourceType: 0,
 						},
 						usage: { type: 'declaration' },
 					})
