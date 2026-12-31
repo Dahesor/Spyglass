@@ -81,6 +81,7 @@ const testLanguageInitializer: ProjectInitializer = ({ meta }) => {
 
 interface SetupResult {
 	errors: Map<string, readonly PosRangeLanguageError[]>
+	reportedErrorUris: Set<string>
 	project: Project
 }
 
@@ -104,8 +105,12 @@ async function setup(
 		projectRoots: [ProjectRoot],
 	})
 	const errors = new Map<string, readonly PosRangeLanguageError[]>()
+	const reportedErrorUris = new Set<string>()
 	project.on('documentErrored', ({ uri, errors: documentErrors }) => {
 		errors.set(uri, documentErrors)
+		if (documentErrors.length) {
+			reportedErrorUris.add(uri)
+		}
 	})
 
 	await project.init()
@@ -113,7 +118,7 @@ async function setup(
 		projectRootsWatcher: new TestFileWatcher(externals, [ProjectRoot]),
 	})
 
-	return { errors, project }
+	return { errors, reportedErrorUris, project }
 }
 
 describe('Project', () => {

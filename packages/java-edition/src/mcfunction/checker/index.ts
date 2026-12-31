@@ -1,6 +1,6 @@
 import * as core from '@spyglassmc/core'
 import * as json from '@spyglassmc/json'
-import { localize } from '@spyglassmc/locales'
+import { localeQuote, localize } from '@spyglassmc/locales'
 import * as mcdoc from '@spyglassmc/mcdoc'
 import type * as mcf from '@spyglassmc/mcfunction'
 import { getCurrentFunctionID, LiteralCommandChildNode, MacroNode } from '@spyglassmc/mcfunction'
@@ -69,7 +69,7 @@ function checkMacroLines(node: mcf.McfunctionNode, ctx: core.CheckerContext) {
 			}
 			if (!dynamicKeys.some(key => mcdoc.runtime.checker.isAssignable(value, key, ctx))) {
 				ctx.err.report(
-					localize('mcfunction.checker.undeclared-macro-argument', arg.value),
+					localize('mcfunction.checker.undeclared-macro-argument', localeQuote(arg.value)),
 					arg,
 					core.ErrorSeverity.Warning,
 				)

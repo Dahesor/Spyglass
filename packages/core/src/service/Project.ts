@@ -363,9 +363,9 @@ export class Project extends EventDispatcher<{
 		)
 
 		this.on('documentUpdated', ({ doc, node, isView }) => {
-			// if (!this.#isReady) {
-			// 	return
-			// }
+			if (!isView && this.dependencyManager.hasDependencyRoot(doc.uri)) {
+				return
+			}
 			this.emit('documentErrored', {
 				errors: FileNode.getErrors(node).map((e) => LanguageError.withPosRange(e, doc)),
 				uri: doc.uri,
@@ -605,7 +605,7 @@ export class Project extends EventDispatcher<{
 		await this.refreshCachedErrors(cachedErrorUris)
 		for (const uri of new Set([...this.getTrackedFiles(), ...cachedErrorUris])) {
 			this.emit('documentErrored', {
-				errors: this.isFromDependency(uri) && !this.#clientManagedUris.has(uri)
+				errors: this.dependencyManager.hasDependencyRoot(uri)
 					? []
 					: this.cacheService.getErrors(uri),
 				uri,
