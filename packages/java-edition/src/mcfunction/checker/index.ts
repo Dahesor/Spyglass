@@ -145,8 +145,13 @@ function getMacroType(node: core.ResourceLocationNode, ctx: core.CheckerContext)
 		return undefined
 	}
 	const symbol = ctx.symbols.resolveAlias(node.symbol, ctx.doc.uri)
-	const data = ctx.symbols.resolve(symbol, ctx.doc.uri)?.data
-	return mcdoc.binder.TypeDefSymbolData.is(data) ? data.typeDef : undefined
+	const view = ctx.symbols.resolve(symbol, ctx.doc.uri)
+	if (!view) {
+		return undefined
+	}
+	return mcdoc.binder.TypeDefSymbolData.is(view.data)
+		? view.data.typeDef
+		: inferMacroType(symbol, ctx)
 }
 
 function checkFunctionCall(
@@ -301,10 +306,13 @@ function nbtChecker(
 		}
 		switch (node.properties.dispatcher) {
 			case 'minecraft:macro_function': {
-				const type = core.ResourceLocationNode.is(dispatchedBy)
+				const type = nbt.NbtCompoundNode.is(tag) && core.ResourceLocationNode.is(dispatchedBy)
 					&& getMacroType(dispatchedBy, ctx)
 				if (type) {
-					nbt.checker.typeDefinition(type)(tag, macroTypeContext(ctx))
+					nbt.checker.typeDefinition(type, {
+						isPredicate: node.properties.isPredicate,
+						isMerge: node.properties.isMerge,
+					})(tag, macroTypeContext(ctx))
 				}
 				break
 			}
@@ -340,32 +348,19 @@ function nbtChecker(
 					})(tag, ctx)
 				}
 				break
-			case 'minecraft:macro_function':
-				if (
-					nbt.NbtCompoundNode.is(tag)
-					&& core.ResourceLocationNode.is(dispatchedBy)
-					&& !dispatchedBy.isTag
-				) {
-					const functionId = core.ResourceLocationNode.toString(dispatchedBy, 'full')
-					const functionSymbol = ctx.symbols.query(ctx.doc, 'function', functionId).symbol
-					const typeDef = getMacroFunctionTypeDef(functionSymbol)
-					if (typeDef) {
-						nbt.checker.typeDefinition(typeDef, {
-							isPredicate: node.properties.isPredicate,
-							isMerge: node.properties.isMerge,
-						})(tag, ctx)
-					}
-				}
-				break
 		}
 	}
 }
 
-function getMacroFunctionTypeDef(
+function inferMacroType(
 	functionSymbol: core.Symbol | undefined,
+	ctx: core.CheckerContext,
 ): mcdoc.McdocType | undefined {
 	const macroArguments = Object.values(functionSymbol?.members ?? {})
-		.filter((symbol) => symbol.subcategory === 'macro')
+		.filter(symbol =>
+			symbol.subcategory === 'macro'
+			&& ctx.symbols.resolve(symbol, ctx.doc.uri)?.definition?.length
+		)
 	if (macroArguments.length === 0) {
 		return undefined
 	}
