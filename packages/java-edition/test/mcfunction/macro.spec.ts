@@ -6,11 +6,16 @@ import * as nbt from '@spyglassmc/nbt'
 import { describe, it } from 'node:test'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 
-async function checkCalls(body: string, calls: string[]) {
+function setup() {
 	const root = 'file:///pack/'
-	const project = mockProjectData({ roots: [root], ctx: { loadedVersion: '1.21.5' } })
+	const project = mockProjectData({
+		roots: [root],
+		ctx: { loadedVersion: '1.21.5' },
+		ensureBindingStarted: async () => {},
+	})
 	mcdoc.initialize(project)
 	nbt.initialize(project)
+	project.meta.registerUriBinder(je.binder.uriBinder)
 	je.mcf.initialize(project, {
 		type: 'root',
 		children: {
@@ -35,27 +40,37 @@ async function checkCalls(body: string, calls: string[]) {
 	}, '1.21.5')
 	const { meta } = project
 	async function bind(name: string, text: string) {
-		const uri = root + 'data/demo/function/' + name + '.mcfunction'
-		const doc = TextDocument.create(uri, 'mcfunction', 0, text)
+		const schema = name.endsWith('.mcdoc')
+		const uri = root + (schema ? 'mcdoc/' + name : 'data/demo/function/' + name + '.mcfunction')
+		const doc = TextDocument.create(uri, schema ? 'mcdoc' : 'mcfunction', 0, text)
 		const ctx = core.BinderContext.create(project, { doc })
-		ctx.symbols.contributeAs(
-			'uri_binder',
-			() => je.binder.uriBinder([uri], core.UriBinderContext.create(project, ctx.symbols)),
-		)
-		const node = core.file(meta.getParserForLanguageId('mcfunction')!)(
+		ctx.symbols.contributeAs('uri_binder', () => {
+			for (const binder of meta.uriBinders) {
+				binder([uri], core.UriBinderContext.create(project, ctx.symbols))
+			}
+		})
+		const parser = core.ParserContext.create(project, { doc })
+		const node = core.file(meta.getParserForLanguageId(doc.languageId)!)(
 			new core.Source(text),
-			core.ParserContext.create(project, { doc }),
+			parser,
 		)
 		await ctx.symbols.contributeAsAsync('binder', async () => {
 			await meta.getBinder(node.type)(core.StateProxy.create(node), ctx)
 		})
-		return { node, doc }
+		return { node, doc, errors: [...parser.err.dump(), ...ctx.err.dump()] }
 	}
+	async function check({ node, doc }: Awaited<ReturnType<typeof bind>>) {
+		const ctx = core.CheckerContext.create(project, { doc })
+		await meta.getChecker(node.type)(core.StateProxy.create(node), ctx)
+		return ctx.err.dump().map(error => [doc.positionAt(error.range.start).line, error.message])
+	}
+	return { project, bind, check }
+}
+
+async function checkCalls(body: string, calls: string[]) {
+	const { bind, check } = setup()
 	await bind('target', body)
-	const { node, doc } = await bind('caller', calls.join('\n'))
-	const ctx = core.CheckerContext.create(project, { doc })
-	await meta.getChecker(node.type)(core.StateProxy.create(node), ctx)
-	return ctx.err.dump().map(error => [doc.positionAt(error.range.start).line, error.message])
+	return check(await bind('caller', calls.join('\n')))
 }
 
 describe('macro function calls', () => {
@@ -88,5 +103,36 @@ describe('macro function calls', () => {
 			'function demo:target {}',
 		])
 		t.assert.deepEqual(errors, [])
+	})
+})
+
+describe('minecraft:function_parameters', () => {
+	const dispatch = 'dispatch minecraft:function_parameters[demo:target] to struct { x: int }'
+	const call = 'function demo:target {x:"wrong"}'
+
+	it('uses external dispatches for macro completion, diagnostics and calls', async t => {
+		const { project, bind, check } = setup()
+		const target = await bind('target', '$say $(y)')
+		t.assert.deepEqual((await bind('mod.mcdoc', dispatch)).errors, [])
+		t.assert.deepEqual(await check(target), [[0, 'Undeclared macro argument “y”']])
+		const items = core.completer.file(
+			target.node,
+			core.CompleterContext.create(project, {
+				doc: target.doc,
+				offset: '$say $('.length,
+			}),
+		)
+		t.assert.deepEqual(items.map(item => item.label), ['x'])
+		t.assert.deepEqual(await check(await bind('caller', call + '\nfunction demo:target')), [
+			[0, 'Expected an int'],
+			[1, 'Function demo:target requires macro arguments'],
+		])
+	})
+	it('reports repeated @macro directives through the same dispatcher warning', async t => {
+		const { bind } = setup()
+		const target = await bind('target', '#>function demo:target\n# @macro {}\n# @macro {}')
+		t.assert.deepEqual(target.errors.map(e => e.message), [
+			'Duplicated dispatcher case “demo:target”',
+		])
 	})
 })

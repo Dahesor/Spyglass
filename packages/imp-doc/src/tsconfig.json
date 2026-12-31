@@ -9,6 +9,9 @@
 		},
 		{
 			"path": "../../locales/src"
+		},
+		{
+			"path": "../../mcdoc/src"
 		}
 	]
 }

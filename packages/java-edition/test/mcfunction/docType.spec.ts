@@ -46,7 +46,10 @@ describe('@type', () => {
 					t.assert.deepEqual(ctx.err.errors, [])
 					t.assert.deepEqual(node.docDirectives.map(d => d.identifier), ['type', 'returns'])
 					const directive = node.docDirectives[0]
-					t.assert.equal(directive.argumentNode?.type, 'mcdoc:type')
+					t.assert.equal(
+						directive.argumentNode?.type,
+						value.startsWith('struct') ? 'mcdoc:struct' : 'mcdoc:type/numeric_type',
+					)
 					t.assert.equal(directive.arguments[0].includes('This is not part'), false)
 					t.assert.equal(
 						node.commentDescription?.includes('This is not part of the mcdoc'),
@@ -67,7 +70,7 @@ describe('@type', () => {
 			ctx.err.errors.some(error => error.range.start === doc.getText().indexOf('int')),
 			true,
 		)
-		t.assert.equal(node.docDirectives[0].argumentNode?.children?.[0].type, 'mcdoc:struct')
+		t.assert.equal(node.docDirectives[0].argumentNode?.type, 'mcdoc:struct')
 	})
 	it('falls back to a complete type before an invalid continuation', t => {
 		const { node, ctx } = parse('#>function demo:self\n# @type int\n# <\n# Explanation')

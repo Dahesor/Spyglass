@@ -36,6 +36,7 @@ import type {
 	ModuleNode,
 	StructFieldNode,
 	StructKeyNode,
+	TypeNode,
 } from '../node/index.js'
 import {
 	AttributeNode,
@@ -75,7 +76,6 @@ import {
 	TypeArgBlockNode,
 	TypeBaseNode,
 	TypedNumberNode,
-	TypeNode,
 	TypeParamBlockNode,
 	TypeParamNode,
 	UnionTypeNode,
@@ -376,20 +376,48 @@ async function bindDispatchStatement(
 				continue
 			}
 
-			ctx.symbols.query(ctx.doc, 'mcdoc/dispatcher', locationStr, asString(key)).ifDeclared((
-				symbol,
-			) =>
-				reportDuplicatedDeclaration(ctx, symbol, key, {
-					localeString: 'mcdoc.binder.dispatcher-statement.duplicated-key',
-				})
-			).elseEnter({
-				contribution: { data },
-				usage: { type: 'definition', node: key, fullRange: node },
-			})
+			declareDispatcher(ctx, locationStr, asString(key), data, key, node)
 		}
 	}
 
 	await bindType(target, ctx)
+}
+
+/** Binds an embedded type as a dispatcher. */
+export function bindDispatcherCase(
+	ctx: BinderContext,
+	registry: string,
+	key: string,
+	target: TypeNode,
+	range: Range,
+) {
+	const embedded = { ...ctx, moduleIdentifier: '::', isHoisting: true }
+	const data = { typeDef: convertType(target, embedded) }
+	const fullRange = Range.span(range, target)
+	ctx.symbols.query(ctx.doc, 'mcdoc/dispatcher', registry).enter({
+		usage: { type: 'reference', range, fullRange },
+	})
+	declareDispatcher(embedded, registry, key, data, range, fullRange)
+}
+
+function declareDispatcher(
+	ctx: McdocBinderContext,
+	registry: string,
+	key: string,
+	data: TypeDefSymbolData,
+	location: AstNode | Range,
+	fullRange: RangeLike,
+) {
+	ctx.symbols.query(ctx.doc, 'mcdoc/dispatcher', registry, key).ifDeclared(symbol =>
+		reportDuplicatedDeclaration(ctx, symbol, location, {
+			localeString: 'mcdoc.binder.dispatcher-statement.duplicated-key',
+		})
+	).elseEnter({
+		contribution: { data },
+		usage: Range.is(location)
+			? { type: 'definition', range: location, fullRange }
+			: { type: 'definition', node: location, fullRange },
+	})
 }
 
 async function bindType(node: TypeNode, ctx: McdocBinderContext): Promise<void> {
@@ -625,14 +653,6 @@ export function registerMcdocBinders(meta: MetaRegistry) {
 			}
 			await bindPath(node, { ...ctx, moduleIdentifier: '::' })
 		}),
-	)
-	meta.registerCustom(
-		'mcdoc:type_converter',
-		'embedded',
-		(node: AstNode, ctx: BinderContext) =>
-			TypeNode.is(node)
-				? convertType(node, { ...ctx, moduleIdentifier: '::', isHoisting: true })
-				: undefined,
 	)
 }
 

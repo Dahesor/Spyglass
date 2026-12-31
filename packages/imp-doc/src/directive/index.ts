@@ -1,5 +1,7 @@
 import * as core from '@spyglassmc/core'
 import { localeQuote, localize } from '@spyglassmc/locales'
+import * as mcdoc from '@spyglassmc/mcdoc'
+import { getCurrentFunctionID } from '../function.js'
 import type { DocAccess, DocDirectiveNode, DocNode } from '../node/doc.js'
 import {
 	type DocDirective,
@@ -519,22 +521,43 @@ class TypeDirective extends McdocDirective {
 class MacroDirective extends McdocDirective {
 	override readonly identifier = 'macro'
 	override readonly allowedTargets = ['function']
-	override readonly allowDuplicates: boolean = false
+	// Let the dispatcher report duplicates.
+	override readonly allowDuplicates = true
+	override includeInSuggestion(ctx: core.CompleterContext, input: DocDirectiveSuggestCtx) {
+		return super.includeInSuggestion(ctx, input)
+			&& !input.node.docDirectives.some(d =>
+				d !== input.occurrence && d.identifier === this.identifier
+			)
+	}
 	override handleDirective(
 		directive: core.DeepReadonly<DocDirectiveNode>,
 		node: DocNode,
 		ctx: core.BinderContext,
 	): DocDirectiveReturn {
-		const convertEmbeddedType = ctx.meta.getCustom<
-			(type: core.DeepReadonly<core.AstNode>, ctx: core.BinderContext) => unknown
-		>('mcdoc:type_converter')?.get('embedded')
-		const typeDef = directive.argumentNode && convertEmbeddedType?.(directive.argumentNode, ctx)
-		if (typeDef) {
-			node.symbolData = { typeDef }
+		const field = node.fields[0]
+		const target = directive.argumentNode as core.AstNode | undefined
+		if (!core.ResourceLocationNode.is(field) || !mcdoc.TypeNode.is(target)) {
+			return {}
 		}
+		if (
+			node.isFunctionHeader
+			&& core.ResourceLocationNode.toString(field, 'full') !== getCurrentFunctionID(ctx)
+		) {
+			return {}
+		}
+		mcdoc.binder.bindDispatcherCase(
+			ctx,
+			'minecraft:function_parameters',
+			core.ResourceLocationNode.toString(field, 'short'),
+			target,
+			directive.identifierRange,
+		)
 		return {}
 	}
-	protected override parseType(input: core.Source, ctx: core.ParserContext) {
+	protected override parseType(
+		input: core.Source,
+		ctx: core.ParserContext,
+	): core.Result<mcdoc.TypeNode> {
 		input.skipWhitespace()
 		let source = input
 		const structLiteral = 'struct'
@@ -554,15 +577,14 @@ class MacroDirective extends McdocDirective {
 				})),
 			])
 		}
-		const type = super.parseType(source, ctx)
+		const type = mcdoc.type(source, ctx)
 		if (source !== input) {
 			input.innerCursor += source.innerCursor - structLiteral.length
 		}
-		const root = type !== core.Failure ? type.children?.[0] : undefined
-		if (root?.type === 'mcdoc:struct' || root?.type === 'mcdoc:type/reference') {
-			return root
+		if (mcdoc.StructNode.is(type) || mcdoc.ReferenceTypeNode.is(type)) {
+			return type
 		}
-		ctx.err.report(localize('expected', localize('mcdoc.type.struct')), root ?? input)
+		ctx.err.report(localize('expected', localize('mcdoc.type.struct')), type)
 		return core.Failure
 	}
 }

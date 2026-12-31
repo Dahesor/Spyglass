@@ -1,5 +1,6 @@
 import * as core from '@spyglassmc/core'
 import { localeQuote, localize } from '@spyglassmc/locales'
+import * as mcdoc from '@spyglassmc/mcdoc'
 import type { DocAccess, DocDirectiveNode, DocNode } from '../node/doc.js'
 import type {
 	DocDirective,
@@ -69,8 +70,8 @@ export abstract class GreedyStringDirective extends DefaultDocDirective {
 }
 
 export abstract class McdocDirective extends DefaultDocDirective {
-	protected parseType(input: core.Source, ctx: core.ParserContext) {
-		return ctx.meta.getParser('mcdoc:type')(input, ctx)
+	protected parseType(input: core.Source, ctx: core.ParserContext): core.Result<mcdoc.TypeNode> {
+		return mcdoc.type(input, ctx)
 	}
 	override readonly hasMandatoryArgument: boolean = true
 	override parseArguments(
@@ -79,10 +80,6 @@ export abstract class McdocDirective extends DefaultDocDirective {
 		ctx: core.ParserContext,
 	): void {
 		src.skipSpace()
-		if (!ctx.meta.hasParser('mcdoc:type')) {
-			directive.arguments.push(src.readLine())
-			return
-		}
 		const start = src.innerCursor
 		const source = src.clone()
 		source.readLine()

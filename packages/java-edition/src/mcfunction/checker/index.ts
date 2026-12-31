@@ -34,17 +34,37 @@ const entry: core.Checker<mcf.McfunctionNode> = (node, ctx) => {
 	}
 }
 
+function getDeclaredMacroType(
+	id: string,
+	ctx: core.CheckerContext,
+): mcdoc.McdocType | undefined {
+	const registry = 'minecraft:function_parameters'
+	const entries = ctx.symbols.query(ctx.doc, 'mcdoc/dispatcher', registry).symbol?.members
+	const getType = (key: string) => {
+		const data = core.SymbolUtil.getCanonicalData(entries?.[key])
+		return mcdoc.binder.TypeDefSymbolData.is(data) ? data.typeDef : undefined
+	}
+	const type = getType(core.ResourceLocation.shorten(id)) ?? getType('%unknown')
+	if (!type) {
+		return undefined
+	}
+	return mcdoc.runtime.attribute.shouldKeepAccordingToAttributeFilters(type.attributes, ctx)
+		? type
+		: { kind: 'union', members: [] }
+}
+
 function checkMacroLines(node: mcf.McfunctionNode, ctx: core.CheckerContext) {
+	node.macroParameters = undefined
 	const macroLines = node.children.filter(MacroNode.is)
 	if (!macroLines.length) {
 		return
 	}
 	const id = getCurrentFunctionID(ctx)
-	const data = id && ctx.symbols.query({ doc: ctx.doc, node }, 'function', id).symbolView?.data
-	if (!mcdoc.binder.TypeDefSymbolData.is(data)) {
+	const type = id && getDeclaredMacroType(id, ctx)
+	if (!type) {
 		return
 	}
-	const keys = mcdoc.runtime.getRootKeys(data.typeDef, node, macroTypeContext(ctx))
+	const keys = mcdoc.runtime.getRootKeys(type, node, macroTypeContext(ctx))
 	if (!keys) {
 		return
 	}
@@ -145,13 +165,9 @@ function getMacroType(node: core.ResourceLocationNode, ctx: core.CheckerContext)
 		return undefined
 	}
 	const symbol = ctx.symbols.resolveAlias(node.symbol, ctx.doc.uri)
-	const view = ctx.symbols.resolve(symbol, ctx.doc.uri)
-	if (!view) {
-		return undefined
-	}
-	return mcdoc.binder.TypeDefSymbolData.is(view.data)
-		? view.data.typeDef
-		: inferMacroType(symbol, ctx)
+	const id = symbol?.identifier ?? core.ResourceLocationNode.toString(node, 'full')
+	return getDeclaredMacroType(id, ctx)
+		?? inferMacroType(ctx.symbols.resolve(symbol, ctx.doc.uri)?.symbol, ctx)
 }
 
 function checkFunctionCall(
@@ -160,7 +176,7 @@ function checkFunctionCall(
 	ctx: core.CheckerContext,
 ) {
 	if (
-		(next && NbtNode.is(next) && next.properties?.dispatcher === 'minecraft:macro_function')
+		(next && NbtNode.is(next) && next.properties?.dispatcher === 'minecraft:function_parameters')
 		|| (LiteralCommandChildNode.is(next) && next.value === 'with')
 	) {
 		return
@@ -305,7 +321,7 @@ function nbtChecker(
 			return
 		}
 		switch (node.properties.dispatcher) {
-			case 'minecraft:macro_function': {
+			case 'minecraft:function_parameters': {
 				const type = nbt.NbtCompoundNode.is(tag) && core.ResourceLocationNode.is(dispatchedBy)
 					&& getMacroType(dispatchedBy, ctx)
 				if (type) {

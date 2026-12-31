@@ -34,7 +34,8 @@
 	"imp-doc": {
 		"dependencies": [
 			"core",
-			"locales"
+			"locales",
+			"mcdoc"
 		]
 	},
 	"java-edition": {

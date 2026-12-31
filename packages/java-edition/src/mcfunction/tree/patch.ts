@@ -251,7 +251,7 @@ export function getPatch(release: ReleaseVersion): PartialRootTreeNode {
 									arguments: {
 										argument: {
 											options: {
-												dispatcher: 'minecraft:macro_function',
+												dispatcher: 'minecraft:function_parameters',
 												dispatchedBy: 'name',
 											} satisfies Partial<NbtParserOptions>,
 										},
