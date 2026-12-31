@@ -25,8 +25,9 @@ import type {
 import {
 	createSymbolMap,
 	importedId,
+	isSharedSymbolCategory,
 	lookupSymbolInTable,
-	McdocCategories,
+	SharedSymbolCategories,
 	SymbolPath,
 	SymbolSourceType,
 	SymbolTable,
@@ -88,7 +89,7 @@ interface UriSymbolCache {
 export class SymbolStorage {
 	readonly #table: MutableSymbolTable<MutableGlobalSymbol>
 	readonly #contributionsByUri = new Map<string, Set<MutableGlobalSymbol>>()
-	#sharedMcdoc?: SymbolStorage
+	#sharedOwner?: SymbolStorage
 	readonly #trimCandidates = new Set<string>()
 	readonly #usagesByContributor = new Map<string | undefined, UriSymbolCache>()
 
@@ -128,8 +129,8 @@ export class SymbolStorage {
 		doc: TextDocument | string,
 		contributor?: string,
 	): GlobalSymbol {
-		if (this.#sharedMcdoc && (category === 'mcdoc' || category === 'mcdoc/dispatcher')) {
-			return this.#sharedMcdoc.enter(category, path, addition, doc, contributor)
+		if (this.#sharedOwner && isSharedSymbolCategory(category)) {
+			return this.#sharedOwner.enter(category, path, addition, doc, contributor)
 		}
 		if ('data' in addition && addition.data !== undefined) {
 			throw new Error('Use contribution to write global symbol metadata.')
@@ -232,8 +233,8 @@ export class SymbolStorage {
 	}
 
 	removeLocations(raw: GlobalSymbol, predicate: (entry: SymbolLocationEntry) => boolean): void {
-		if (this.#sharedMcdoc && (raw.category === 'mcdoc' || raw.category === 'mcdoc/dispatcher')) {
-			this.#sharedMcdoc.removeLocations(raw, predicate)
+		if (this.#sharedOwner && isSharedSymbolCategory(raw.category)) {
+			this.#sharedOwner.removeLocations(raw, predicate)
 			return
 		}
 		const { symbol } = lookupSymbolInTable(this.#table, raw.category, raw.path)
@@ -395,7 +396,7 @@ export class SymbolStorage {
 		this.#contributionsByUri.clear()
 		this.#trimCandidates.clear()
 		for (const [category, map] of Object.entries(this.#table)) {
-			if (this.#sharedMcdoc && (category === 'mcdoc' || category === 'mcdoc/dispatcher')) {
+			if (this.#sharedOwner && isSharedSymbolCategory(category)) {
 				continue
 			}
 			if (map) {
@@ -408,9 +409,7 @@ export class SymbolStorage {
 		const view = new SymbolStorage(undefined, this.resolveResourceLocation)
 		for (const [category, source] of Object.entries(this.global)) {
 			if (source) {
-				const checksum = category === 'mcdoc' || category === 'mcdoc/dispatcher'
-					? undefined
-					: dependency
+				const checksum = isSharedSymbolCategory(category) ? undefined : dependency
 				const map = createViewMap(source, symbol => view.indexSymbol(symbol), checksum)
 				view.#table[category] = map
 			}
@@ -427,8 +426,8 @@ export class SymbolStorage {
 
 	createDependencyStorage(): SymbolStorage {
 		const dependency = new SymbolStorage(undefined, this.resolveResourceLocation)
-		dependency.#sharedMcdoc = this
-		for (const category of McdocCategories) {
+		dependency.#sharedOwner = this
+		for (const category of SharedSymbolCategories) {
 			const shared = this.#table[category] ??= createSymbolMap<MutableGlobalSymbol>()
 			dependency.#table[category] = shared
 		}
@@ -484,7 +483,7 @@ export class SymbolStorage {
 			}
 		}
 		for (const [category, map] of Object.entries(snapshot.symbols)) {
-			if (map && category !== 'mcdoc' && category !== 'mcdoc/dispatcher') {
+			if (map && !isSharedSymbolCategory(category)) {
 				merge(category, map, this.#table[category] ??= createSymbolMap<MutableGlobalSymbol>())
 			}
 		}
@@ -548,7 +547,7 @@ export class SymbolStorage {
 
 	removeDependencySymbols(checksum?: string, shouldTrim = true): void {
 		for (const [category, map] of Object.entries(this.#table)) {
-			if (map && category !== 'mcdoc' && category !== 'mcdoc/dispatcher') {
+			if (map && !isSharedSymbolCategory(category)) {
 				forEachSymbolInMap(map, symbol => this.#removeImportedName(symbol, checksum))
 			}
 		}

@@ -10,7 +10,7 @@ import type {
 	SymbolUsageType,
 	SymbolView,
 } from '../Symbol.js'
-import { SymbolSourceType, SymbolVisibility } from '../Symbol.js'
+import { isSharedSymbolCategory, SymbolSourceType, SymbolVisibility } from '../Symbol.js'
 import { appendUsage, getInternalMetadata, hasDetachedUsages } from './location.js'
 import { hasUsages } from './table.js'
 import { matchesVisibility, type ResourceLocationResolver } from './visibility.js'
@@ -44,10 +44,6 @@ function compareVariants(a: SymbolVariant, b: SymbolVariant): number {
 					- Number(b.contribution.importedFrom !== undefined)
 				|| a.contribution.source - b.contribution.source
 			: 0)
-}
-
-function isMcdoc(symbol: GlobalSymbol): boolean {
-	return symbol.category === 'mcdoc' || symbol.category === 'mcdoc/dispatcher'
 }
 
 /** Whether the symbol and its ancestors allow direct access without selecting a variant. */
@@ -113,10 +109,13 @@ export class SymbolResolution {
 		readonly parent: SymbolResolution | undefined,
 		readonly resolveResourceLocation: ResourceLocationResolver | undefined,
 	) {
+		const publicOnly = isSharedSymbolCategory(symbol.category)
+		let skippedAccess = false
 		for (const contribution of symbol.contributions) {
 			const targets: SymbolVariant[] = []
 			for (const access of contribution.access) {
-				if (isMcdoc(symbol) && access.visibility !== SymbolVisibility.Public) {
+				if (publicOnly && access.visibility !== SymbolVisibility.Public) {
+					skippedAccess = true
 					continue
 				}
 				const variant = this.registerVariant(access, contribution)
@@ -134,10 +133,7 @@ export class SymbolResolution {
 		this.canShareUsages = !hasDetachedUsages(symbol) && !parent?.hasLimitedVisibility
 			&& !this.restrictedVariants.length
 			&& !(this.internalCandidate && this.publicCandidate)
-			&& (!isMcdoc(symbol)
-				|| !symbol.contributions.some(c =>
-					c.access.some(a => a.visibility !== SymbolVisibility.Public)
-				))
+			&& !skippedAccess
 	}
 
 	get publicContribution(): SymbolContribution | undefined {

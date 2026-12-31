@@ -14,6 +14,12 @@ export const McdocCategories = Object.freeze(['mcdoc', 'mcdoc/dispatcher'] as co
 export type McdocCategory = (typeof McdocCategories)[number]
 // #endregion
 
+export const SharedSymbolCategories: readonly string[] = McdocCategories
+
+export function isSharedSymbolCategory(category: string): boolean {
+	return SharedSymbolCategories.includes(category)
+}
+
 // #region Registry Categories
 // Data in `java-edition/src/binder/index.ts` may need to be updated when this section is changed.
 export const RegistryCategories = Object.freeze(

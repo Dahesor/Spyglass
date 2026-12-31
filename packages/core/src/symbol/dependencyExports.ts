@@ -7,7 +7,13 @@ import type {
 	SymbolUsageType,
 	UnlinkedSymbol,
 } from './Symbol.js'
-import { importedId, SymbolSourceType, SymbolUsageTypes, SymbolVisibility } from './Symbol.js'
+import {
+	importedId,
+	isSharedSymbolCategory,
+	SymbolSourceType,
+	SymbolUsageTypes,
+	SymbolVisibility,
+} from './Symbol.js'
 import { cloneMetadata } from './util/link.js'
 import { getInternalMetadata } from './util/location.js'
 import { canResolveDirectly, type SymbolResolution, type SymbolVariant } from './util/resolution.js'
@@ -50,7 +56,7 @@ export function exportDependency(
 	}
 	const symbols: Record<string, ExportedSymbolMap> = Object.create(null)
 	for (const [category, map] of Object.entries(table)) {
-		if (map && category !== 'mcdoc' && category !== 'mcdoc/dispatcher') {
+		if (map && !isSharedSymbolCategory(category)) {
 			symbols[category] = projectMap(map)
 		}
 	}
