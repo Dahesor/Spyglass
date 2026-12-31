@@ -1,114 +1,41 @@
-import type { TextDocument } from 'vscode-languageserver-textdocument'
-import { bigintJsonNumberReplacer, type DeepReadonly } from '../common/index.js'
-import type { LocalSymbol } from './local.js'
-import type { SymbolAdditionUsage } from './Query.js'
-import type { SymbolLocationEntry } from './Service.js'
-import { createSymbolMap, SymbolLocation, SymbolPath, SymbolUsageTypes } from './Symbol.js'
+import { bigintJsonNumberReplacer, type DeepReadonly, StateProxy } from '../common/index.js'
+import { getSymbolResolution } from './Storage.js'
 import type {
-	MutableGlobalSymbol,
-	MutableSymbolMap,
-	MutableSymbolTable,
-	MutableSymbolUsages,
+	GlobalSymbol,
 	Symbol,
+	SymbolLocation,
 	SymbolLookupResult,
 	SymbolMap,
 	SymbolTable,
 	SymbolUsages,
-	SymbolUsageType,
 	SymbolView,
 } from './Symbol.js'
-import { activeUsages, hasUsages, storeUsages } from './util/location.js'
-import { canonicalContribution, resolveSymbol } from './util/view.js'
+import { SymbolPath, SymbolVisibility } from './Symbol.js'
+import { activeUsages, storeUsages } from './util/location.js'
+import { canResolveDirectly } from './util/resolution.js'
+import * as tableOps from './util/table.js'
 
-export function createLocation(
-	doc: TextDocument | string,
-	usage: SymbolAdditionUsage,
-	contributor?: string,
-): SymbolLocation {
-	return SymbolLocation.create(
-		doc,
-		usage.node ?? usage.range ?? 0,
-		usage.fullRange,
-		contributor,
-		usage,
-	)
-}
-
-export function removeUsages(
-	symbol: LocalSymbol | MutableGlobalSymbol,
-	predicate: (entry: SymbolLocationEntry) => boolean,
-): SymbolLocation[] {
-	const removed: SymbolLocation[] = []
-	const replacements: MutableSymbolUsages = {}
-	for (const type of SymbolUsageTypes) {
-		const locations = symbol.usages[type]
-		if (!locations) {
-			continue
-		}
-		const retained = locations.filter(location => {
-			if (!predicate({ location, symbol, type })) {
-				return true
-			}
-			removed.push(location)
-			return false
-		})
-		if (retained.length !== locations.length) {
-			replacements[type] = retained
-		}
+/** The public contribution used for both reading and amending canonical data. */
+export function canonicalContribution(symbol: DeepReadonly<Symbol> | undefined) {
+	if (!symbol || symbol.isLocal) {
+		return undefined
 	}
-	if (removed.length) {
-		for (const type of SymbolUsageTypes) {
-			const retained = replacements[type]
-			if (retained?.length) {
-				symbol.usages[type] = retained
-			} else if (retained) {
-				delete symbol.usages[type]
-			}
-		}
+	const first = symbol.contributions[0]
+	if (symbol.contributions.length <= 1) {
+		return first?.access.some(a => a.visibility === SymbolVisibility.Public)
+			? first
+			: undefined
 	}
-	return removed
-}
-
-export function getWriteTarget<S extends Symbol & { members?: MutableSymbolMap<S> }>(
-	table: MutableSymbolTable<S>,
-	category: string,
-	path: readonly string[],
-) {
-	let map = table[category]
-	let parentSymbol: S | undefined
-	if (path.length === 1) {
-		map = table[category] ??= createSymbolMap<S>()
-	} else if (path.length) {
-		for (let i = 0; i < path.length - 1; i++) {
-			parentSymbol = map?.[path[i]]
-			map = parentSymbol?.members
-		}
-		if (parentSymbol) {
-			const parent: { members?: MutableSymbolMap<S> } = parentSymbol
-			map = parent.members ??= createSymbolMap<S>()
-		}
-	}
-	if (!map || !path.length) {
-		throw new Error('Could not find the map for “' + category + '.' + path.join('/') + '”')
-	}
-	return { map, parentSymbol, identifier: path[path.length - 1] }
+	return getSymbolResolution(symbol as GlobalSymbol).publicContribution
 }
 
 /** Stateless operations on symbol data. */
 export namespace SymbolUtil {
-	export function toUri(uri: TextDocument | string): string {
-		if (typeof uri === 'string') {
-			return uri
-		}
-		return uri.uri
-	}
-
-	/** @returns `true` if the symbol can be safely removed */
-	export function isTrimmable(symbol: Symbol): boolean {
-		return (symbol.isLocal || !symbol.contributions.length)
-			&& !hasUsages(symbol.usages)
-			&& !Object.keys(symbol.members ?? {}).length
-	}
+	export const toUri = tableOps.toUri
+	export const isTrimmable = tableOps.isTrimmable
+	export const forEachSymbolInMap = tableOps.forEachSymbolInMap
+	export const forEachSymbol = tableOps.forEachSymbol
+	export const forEachLocationOfSymbol = tableOps.forEachLocationOfSymbol
 
 	export function getActiveUsages(symbol: Symbol): SymbolUsages {
 		return symbol.isLocal ? symbol.usages : activeUsages(symbol)
@@ -132,7 +59,14 @@ export namespace SymbolUtil {
 		if ('symbol' in symbol) {
 			return symbol
 		}
-		return symbol.isLocal ? symbol.usages : resolveSymbol(symbol, undefined) ?? {}
+		if (symbol.isLocal) {
+			return symbol.usages
+		}
+		const raw = StateProxy.dereference(symbol)
+		if (canResolveDirectly(raw)) {
+			return raw.usages
+		}
+		return getSymbolResolution(raw).selectView(undefined) ?? {}
 	}
 
 	/**
@@ -192,39 +126,6 @@ export namespace SymbolUtil {
 				`Cannot get declared location of ${JSON.stringify(SymbolPath.fromSymbol(symbol))}`,
 			)
 		})())
-	}
-
-	/** Do something for each symbol in the given map. */
-	export function forEachSymbolInMap<S extends Symbol & { members?: SymbolMap<S> }>(
-		map: SymbolMap<S>,
-		fn: (symbol: S) => unknown,
-	): void {
-		for (const symbol of Object.values(map!)) {
-			fn(symbol)
-			if (symbol.members) {
-				SymbolUtil.forEachSymbolInMap<S>(symbol.members, fn)
-			}
-		}
-	}
-
-	/** Do something for each symbol in the given table. */
-	export function forEachSymbol<S extends Symbol & { members?: SymbolMap<S> }>(
-		table: SymbolTable<S>,
-		fn: (symbol: S) => unknown,
-	): void {
-		for (const map of Object.values(table)) {
-			SymbolUtil.forEachSymbolInMap(map!, fn)
-		}
-	}
-
-	/** Do something for each usage location of the given symbol. */
-	export function forEachLocationOfSymbol(
-		symbol: Symbol,
-		fn: (data: { type: SymbolUsageType; location: SymbolLocation }) => unknown,
-	): void {
-		for (const type of SymbolUsageTypes) {
-			symbol.usages[type]?.forEach(location => fn({ type, location }))
-		}
 	}
 
 	/** Lookup context-independent data */

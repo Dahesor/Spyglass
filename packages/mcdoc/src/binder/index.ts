@@ -247,8 +247,7 @@ function hoist(node: ModuleNode, ctx: McdocBinderContext): void {
 		// they will go to the definition in the imported file.
 
 		const target = resolvePath(path, ctx)
-		LocalSymbol.queryInsideScope(
-			ctx.symbols,
+		ctx.symbols.queryLocal(
 			{ doc: ctx.doc, node },
 			LocalSymbolVisibility.File,
 			'mcdoc',
@@ -330,8 +329,7 @@ function bindTypeParamBlock(
 			ctx.symbols.query({ doc: ctx.doc, node }, 'mcdoc', paramPath)
 				.ifDeclared((symbol) => reportDuplicatedDeclaration(ctx, symbol, paramIdentifier))
 				.else(() => {
-					LocalSymbol.queryInsideScope(
-						ctx.symbols,
+					ctx.symbols.queryLocal(
 						{ doc: ctx.doc, node },
 						LocalSymbolVisibility.Block,
 						'mcdoc',

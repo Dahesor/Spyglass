@@ -1,6 +1,6 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 import { StateProxy } from '../common/StateProxy.js'
-import type { SymbolAddition } from './Query.js'
+import type { SymbolAddition, SymbolContributionInput } from './Query.js'
 import type { SymbolClearOptions, SymbolLocationEntry } from './Service.js'
 import type {
 	GlobalSymbol,
@@ -10,6 +10,8 @@ import type {
 	MutableSymbolTable,
 	MutableSymbolUsages,
 	Symbol,
+	SymbolAccess,
+	SymbolAccessList,
 	SymbolContribution,
 	SymbolLocation,
 	SymbolLookupResult,
@@ -29,8 +31,6 @@ import {
 	SymbolUsageTypes,
 	SymbolVisibility,
 } from './Symbol.js'
-import { createLocation, getWriteTarget, removeUsages, SymbolUtil } from './util.js'
-import { prepareContribution } from './util/contribution.js'
 import { cloneMetadata, linkOwned } from './util/link.js'
 import {
 	appendUsage,
@@ -40,7 +40,19 @@ import {
 	setInternalMetadata,
 	storeLocation,
 } from './util/location.js'
-import { canUseRawUsages, type SymbolBinding, SymbolResolution } from './util/resolution.js'
+import { canResolveDirectly, SymbolResolution, type SymbolVariant } from './util/resolution.js'
+import {
+	bindSymbol,
+	createLocation,
+	forEachLocationOfSymbol,
+	forEachSymbol,
+	forEachSymbolInMap,
+	getWriteTarget,
+	isTrimmable,
+	mergeMetadata,
+	removeUsages,
+	toUri,
+} from './util/table.js'
 import type { ResourceLocationResolver } from './util/visibility.js'
 
 const resolutionCache = new WeakMap<GlobalSymbol, SymbolResolution>()
@@ -128,7 +140,7 @@ export class SymbolStorage {
 			...(parentSymbol ? { parentSymbol } : {}),
 		}
 		const prepared = addition.contribution
-			? prepareContribution(symbol, addition.contribution, SymbolUtil.toUri(doc), contributor)
+			? prepareContribution(symbol, addition.contribution, toUri(doc), contributor)
 			: undefined
 		const location: SymbolLocation | undefined = addition.usage
 			&& createLocation(doc, addition.usage, contributor)
@@ -166,6 +178,9 @@ export class SymbolStorage {
 				setInternalMetadata(location, { contributionId: prepared.next.identifier })
 			}
 			this.#append(symbol, addition.usage?.type ?? 'reference', location)
+			if (addition.usage?.node) {
+				bindSymbol(addition.usage.node, symbol, location)
+			}
 		}
 		return symbol
 	}
@@ -185,15 +200,23 @@ export class SymbolStorage {
 		resolutionCache.delete(symbol)
 	}
 
-	clear({ uri, contributor, predicate }: SymbolClearOptions): void {
+	clear(
+		{ uri, contributor, predicate }: SymbolClearOptions,
+		removedUsages?: Map<SymbolLocation, Symbol>,
+	): void {
 		for (const key of this.getPaths(uri, contributor)) {
 			const { category, path } = SymbolPath.fromString(key)
 			const { symbol } = lookupSymbolInTable(this.#table, category, path)
 			if (symbol) {
-				this.#removeLocations(symbol, entry =>
-					(uri === undefined || entry.location.uri === uri)
-					&& (contributor === undefined || entry.location.contributor === contributor)
-					&& (!predicate || predicate(entry)), predicate !== undefined)
+				this.#removeLocations(
+					symbol,
+					entry =>
+						(uri === undefined || entry.location.uri === uri)
+						&& (contributor === undefined || entry.location.contributor === contributor)
+						&& (!predicate || predicate(entry)),
+					predicate !== undefined,
+					removedUsages,
+				)
 			}
 		}
 		if (!predicate) {
@@ -214,8 +237,9 @@ export class SymbolStorage {
 		symbol: MutableGlobalSymbol,
 		predicate: (entry: SymbolLocationEntry) => boolean,
 		removeLinked: boolean,
+		removedUsages?: Map<SymbolLocation, Symbol>,
 	): void {
-		const removedLocations = removeUsages(symbol, predicate)
+		const removedLocations = removeUsages(symbol, predicate, removedUsages)
 		if (!removedLocations.length) {
 			return
 		}
@@ -343,7 +367,7 @@ export class SymbolStorage {
 	/** Remove unused candidates in #trimCandidates */
 	trim(): void {
 		const trimSymbol = (symbol: MutableGlobalSymbol | undefined): void => {
-			if (symbol && SymbolUtil.isTrimmable(symbol)) {
+			if (symbol && isTrimmable(symbol)) {
 				delete symbol.parentMap[symbol.identifier]
 				this.#trimCandidates.delete(SymbolPath.toString(symbol))
 				trimSymbol(symbol.parentSymbol)
@@ -361,7 +385,7 @@ export class SymbolStorage {
 		this.#usagesByContributor.clear()
 		this.#contributionsByUri.clear()
 		this.#trimCandidates.clear()
-		SymbolUtil.forEachSymbol(this.#table, symbol => this.indexSymbol(symbol))
+		forEachSymbol(this.#table, symbol => this.indexSymbol(symbol))
 	}
 
 	createView(uri: string): SymbolStorage {
@@ -423,17 +447,17 @@ export class SymbolStorage {
 		symbol: GlobalSymbol,
 		checksum: string,
 	): Pick<GlobalSymbol, 'subcategory' | 'contributions' | 'usages'> | undefined {
-		const resolution = canUseRawUsages(symbol)
+		const resolution = canResolveDirectly(symbol)
 			? undefined
 			: getSymbolResolution(symbol, this.resolveResourceLocation)
 		const contributions: SymbolContribution[] = []
-		const targets = new Map<SymbolBinding, string>()
+		const targets = new Map<SymbolVariant, string>()
 		function add(
 			contribution: SymbolContribution | undefined,
-			binding?: SymbolBinding,
+			variant?: SymbolVariant,
 			origin?: SymbolLocation,
 		): void {
-			const access = binding?.access ?? { visibility: SymbolVisibility.Public }
+			const access = variant?.access ?? { visibility: SymbolVisibility.Public }
 			const { visibility } = access
 			if (visibility !== SymbolVisibility.Public && visibility !== SymbolVisibility.Protected) {
 				return
@@ -451,8 +475,8 @@ export class SymbolStorage {
 				origin: { uri: source.uri, contributor: source.contributor },
 				access: [contribution?.access.find(a => a.visibility === visibility) ?? access],
 			})
-			if (binding && !targets.has(binding)) {
-				targets.set(binding, identifier)
+			if (variant && !targets.has(variant)) {
+				targets.set(variant, identifier)
 			}
 		}
 		for (const contribution of symbol.contributions) {
@@ -462,16 +486,16 @@ export class SymbolStorage {
 			if (!resolution) {
 				add(contribution)
 			} else {
-				for (const binding of resolution.getBindingsByContributionId(contribution.identifier)) {
-					add(contribution, binding)
+				for (const variant of resolution.getVariantsByContributionId(contribution.identifier)) {
+					add(contribution, variant)
 				}
 			}
 		}
 		// The dependency needs a public provider even if it was implicit in its source project.
-		const publicBinding = resolution?.publicBinding
-		if (resolution && publicBinding && !publicBinding.contribution) {
-			const view = resolution.getView(publicBinding)
-			add(undefined, publicBinding, view.definition?.[0] ?? view.implementation?.[0])
+		const publicVariant = resolution?.publicVariant
+		if (resolution && publicVariant && !publicVariant.contribution) {
+			const view = resolution.getView(publicVariant)
+			add(undefined, publicVariant, view.definition?.[0] ?? view.implementation?.[0])
 		} else if (!resolution && !symbol.contributions.length) {
 			const { definition, implementation } = symbol.usages
 			add(undefined, undefined, definition?.[0] ?? implementation?.[0])
@@ -480,7 +504,7 @@ export class SymbolStorage {
 			return undefined
 		}
 		const usages: MutableSymbolUsages = {}
-		const selected = new Map<string, SymbolBinding | undefined>()
+		const selected = new Map<string, SymbolVariant | undefined>()
 		for (const type of SymbolUsageTypes) {
 			for (const location of symbol.usages[type] ?? []) {
 				if (getInternalMetadata(location)?.importedFrom !== undefined) {
@@ -488,8 +512,8 @@ export class SymbolStorage {
 				}
 				const importedTargets: string[] = []
 				if (resolution) {
-					resolution.forEachUsageBinding(location, binding => {
-						const id = targets.get(binding)
+					resolution.forEachUsageVariant(location, variant => {
+						const id = targets.get(variant)
 						if (id !== undefined) {
 							importedTargets.push(id)
 						}
@@ -501,8 +525,8 @@ export class SymbolStorage {
 					continue
 				}
 				const publicOnly = !resolution
-					|| (importedTargets.length === 1 && publicBinding
-						&& targets.get(publicBinding) === importedTargets[0])
+					|| (importedTargets.length === 1 && publicVariant
+						&& targets.get(publicVariant) === importedTargets[0])
 				const stored = storeLocation(location, {
 					importedFrom: checksum,
 					...(publicOnly ? {} : { importedTargets }),
@@ -554,10 +578,54 @@ export class SymbolStorage {
 			this.indexContribution(symbol, contribution)
 		}
 		this.#trimCandidates.add(SymbolPath.toString(symbol))
-		SymbolUtil.forEachLocationOfSymbol(symbol, ({ location }) => {
+		forEachLocationOfSymbol(symbol, ({ location }) => {
 			this.indexLocation(symbol, location)
 		})
 	}
+}
+
+function normalizeAccess(access: SymbolAccessList): SymbolAccessList {
+	const copy = cloneMetadata(access)
+	if (copy.length === 1) {
+		return copy
+	}
+	const result: [SymbolAccess, ...SymbolAccess[]] = [copy[0]]
+	for (let i = 1; i < copy.length; i++) {
+		const policy = copy[i]
+		const previous = result.find(a => a.visibility === policy.visibility)
+		if (!previous) {
+			result.push(policy)
+		} else if (previous.visibleWithin && policy.visibleWithin) {
+			previous.visibleWithin = [...previous.visibleWithin, ...policy.visibleWithin]
+		}
+	}
+	return result
+}
+
+function prepareContribution(
+	symbol: GlobalSymbol,
+	input: SymbolContributionInput,
+	uri: string,
+	contributor?: string,
+): { index: number; next: SymbolContribution } {
+	const source = input.sourceType ?? (contributor?.startsWith('symbol_registrar/')
+		? SymbolSourceType.Builtin
+		: SymbolSourceType.Regular)
+	const identifier = input.identifier ?? JSON.stringify([source, uri, contributor])
+	const index = symbol.contributions.findIndex(c => c.identifier === identifier)
+	const existing = symbol.contributions[index]
+	const next = {
+		...existing,
+		identifier,
+		source: input.sourceType ?? existing?.source ?? source,
+		access: input.access
+			? normalizeAccess(input.access)
+			: existing?.access ?? [{ visibility: SymbolVisibility.Public }],
+		...('overrideLevel' in input ? { overrideLevel: input.overrideLevel } : {}),
+		origin: input.origin ? { ...input.origin } : existing?.origin ?? { uri, contributor },
+	} satisfies SymbolContribution
+	mergeMetadata(next, input)
+	return { index, next }
 }
 
 function createViewMap(
@@ -578,7 +646,7 @@ function createViewMap(
 				const copied = SymbolTable.copyForView(source[key]) as MutableGlobalMap
 				const symbol = target[key] = copied[key]
 				symbol.parentMap = map
-				SymbolUtil.forEachSymbolInMap(copied, indexSymbol)
+				forEachSymbolInMap(copied, indexSymbol)
 				return symbol
 			},
 			set: (target, key, value) => Reflect.set(target, key, value),

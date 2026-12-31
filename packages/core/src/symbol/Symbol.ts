@@ -449,7 +449,8 @@ export interface SymbolContribution extends DeepReadonly<SymbolMetadata> {
 	readonly source: SymbolSourceType
 	readonly origin: { readonly uri: string; readonly contributor?: string }
 	readonly importedFrom?: string
-	/** At least one policy, with one entry per visibility. Matching any policy grants access. */
+	/** From where can this symbol be accessed. List cannot be empty,
+	 * each {@link SymbolVisibility} can only appear once. Matching any entry grants access. */
 	readonly access: DeepReadonly<SymbolAccessList>
 	/** Higher levels take precedence at equal visibility. Defaults to 0. */
 	readonly overrideLevel?: number

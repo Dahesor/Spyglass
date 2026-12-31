@@ -1,30 +1,47 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
+import type { DeepReadonly } from '../common/index.js'
+import { StateProxy } from '../common/StateProxy.js'
 import type { AstNode } from '../node/index.js'
-import type { SymbolAddition, SymbolQuery } from './Query.js'
-import type { SymbolClearOptions, SymbolService } from './Service.js'
+import type { SymbolAddition } from './Query.js'
+import type { SymbolClearOptions, SymbolLocationEntry } from './Service.js'
 import type {
 	MutableSymbolMap,
 	MutableSymbolTable,
 	MutableSymbolUsages,
 	Symbol,
 	SymbolBase,
+	SymbolLocation,
 	SymbolMetadata,
+	SymbolTable,
 } from './Symbol.js'
-import { createLocation, getWriteTarget, SymbolUtil } from './util.js'
-import { mergeMetadata } from './util/contribution.js'
 import { appendUsage } from './util/location.js'
+import {
+	bindSymbol,
+	createLocation,
+	forEachSymbol,
+	getWriteTarget,
+	isTrimmable,
+	mergeMetadata,
+	removeUsages,
+} from './util/table.js'
 
 export interface LocalSymbolContext {
 	doc: TextDocument
 	node: AstNode
 }
 
-export type LocalSymbolTable = MutableSymbolTable<LocalSymbol>
+export type LocalSymbolTable = SymbolTable<LocalSymbol>
+export type LocalSymbol = DeepReadonly<MutableLocalSymbol>
 
-export interface LocalSymbol extends SymbolBase<LocalSymbol, MutableSymbolMap<LocalSymbol>> {
+type MutableLocalSymbolTable = MutableSymbolTable<MutableLocalSymbol>
+
+/** @internal */
+export interface MutableLocalSymbol
+	extends SymbolBase<MutableLocalSymbol, MutableSymbolMap<MutableLocalSymbol>>
+{
 	isLocal: true
-	readonly contributions: readonly [SymbolMetadata]
-	readonly usages: MutableSymbolUsages
+	contributions: [SymbolMetadata]
+	usages: MutableSymbolUsages
 }
 
 export const enum LocalSymbolVisibility {
@@ -37,94 +54,9 @@ export namespace LocalSymbol {
 		return symbol?.isLocal === true
 	}
 
-	export function enter(
-		table: LocalSymbolTable,
-		category: string,
-		path: readonly string[],
-		addition: SymbolAddition,
-		doc: TextDocument | string,
-		contributor: string | undefined,
-	): LocalSymbol {
-		const metadata = addition.contribution
-		const { map, parentSymbol, identifier } = getWriteTarget(table, category, path)
-		const symbol: LocalSymbol = map[identifier] ??= {
-			isLocal: true,
-			category,
-			identifier,
-			path: [...path],
-			parentMap: map,
-			contributions: [{}],
-			usages: {},
-			...(parentSymbol ? { parentSymbol } : {}),
-		}
-		if (metadata) {
-			mergeMetadata(symbol.contributions[0], metadata)
-		}
-		if (addition.subcategory !== undefined) {
-			symbol.subcategory = addition.subcategory
-		}
-		if (addition.usage) {
-			appendUsage(
-				symbol.usages,
-				addition.usage.type ?? 'reference',
-				createLocation(doc, addition.usage, contributor),
-			)
-		}
-		return symbol
-	}
-
-	/** Create a new local symbol table.*/
+	/** Create an empty table for an AST scope. */
 	export function createTable(): LocalSymbolTable {
 		return Object.create(null)
-	}
-
-	/** Clear local contributions from the local symbol table of a given AST node. */
-	export function clear(
-		service: SymbolService,
-		node: AstNode,
-		options: SymbolClearOptions,
-	): void {
-		service.runOrDefer(() => clearImmediately(service, node, options))
-	}
-
-	function clearImmediately(
-		service: SymbolService,
-		node: AstNode,
-		{ uri, contributor, predicate = () => true }: SymbolClearOptions,
-	): void {
-		for (const table of getLocalsToLeaves(node)) {
-			SymbolUtil.forEachSymbol(
-				table,
-				symbol =>
-					service.removeLocationsFromSymbol(
-						symbol,
-						(entry) =>
-							(!uri || entry.location.uri === uri)
-							&& (!contributor || entry.location.contributor === contributor)
-							&& predicate(entry),
-					),
-			)
-			trim(table)
-		}
-	}
-
-	/** Remove trimmable symbols from the given local symbol table. */
-	export function trim(table: LocalSymbolTable): void {
-		const trimMap = (map: MutableSymbolMap<LocalSymbol>) => {
-			for (const symbol of Object.values(map)) {
-				if (symbol.members) {
-					trimMap(symbol.members)
-				}
-				if (SymbolUtil.isTrimmable(symbol)) {
-					delete map[symbol.identifier]
-				}
-			}
-		}
-		for (const map of Object.values(table)) {
-			if (map) {
-				trimMap(map)
-			}
-		}
 	}
 
 	/** Traverse the local symbol tables from the given AST node up to the root. */
@@ -147,38 +79,105 @@ export namespace LocalSymbol {
 			yield* getLocalsToLeaves(child)
 		}
 	}
+}
 
-	/**
-	 * Find the destination for an explicit file or block declaration.
-	 * @throws if no suitable symbol table is found.
-	 * @param node The AST node
-	 * @param visibility
-	 * @returns The selected local table.
-	 */
-	function findTable(node: AstNode, visibility: LocalSymbolVisibility): LocalSymbolTable {
-		let current: AstNode | undefined = node
-		while (
-			current && (visibility === LocalSymbolVisibility.File
-				? current.type !== 'file'
-				: !current.locals)
-		) {
-			current = current.parent
-		}
-		if (!current?.locals) {
-			throw new Error('Local symbol requires a node with locals.')
-		}
-		return current.locals
+export function findLocalTable(node: AstNode, visibility: LocalSymbolVisibility): LocalSymbolTable {
+	let current: AstNode | undefined = node
+	while (
+		current && (visibility === LocalSymbolVisibility.File
+			? current.type !== 'file'
+			: !current.locals)
+	) {
+		current = current.parent
 	}
+	if (!current?.locals) {
+		throw new Error('Local symbol requires a node with locals.')
+	}
+	return current.locals
+}
 
-	/** Return a {@link SymbolQuery} for the symbol.*/
-	export function queryInsideScope(
-		service: SymbolService,
-		doc: LocalSymbolContext,
-		scope: LocalSymbolVisibility,
-		category: string,
-		...path: string[]
-	): SymbolQuery {
-		const table = findTable(doc.node, scope)
-		return service.queryInTable({ kind: 'local', table }, doc.doc, category, ...path)
+export function enterLocalSymbol(
+	table: LocalSymbolTable,
+	category: string,
+	path: readonly string[],
+	addition: SymbolAddition,
+	doc: TextDocument | string,
+	contributor: string | undefined,
+): void {
+	const metadata = addition.contribution
+	const { map, parentSymbol, identifier } = getWriteTarget(
+		table as MutableLocalSymbolTable,
+		category,
+		path,
+	)
+	const symbol: MutableLocalSymbol = map[identifier] ??= {
+		isLocal: true,
+		category,
+		identifier,
+		path: [...path],
+		parentMap: StateProxy.dereference(map),
+		contributions: [{}],
+		usages: {},
+		...(parentSymbol ? { parentSymbol: StateProxy.dereference(parentSymbol) } : {}),
+	}
+	if (metadata) {
+		mergeMetadata(symbol.contributions[0], metadata)
+	}
+	if (addition.subcategory !== undefined) {
+		symbol.subcategory = addition.subcategory
+	}
+	const usage = addition.usage
+	if (usage) {
+		const location = createLocation(doc, usage, contributor)
+		appendUsage(symbol.usages, usage.type ?? 'reference', location)
+		if (usage.node) {
+			bindSymbol(usage.node, symbol, location)
+		}
+	}
+}
+
+export function removeLocalUsages(
+	symbol: LocalSymbol,
+	predicate: (entry: SymbolLocationEntry) => boolean,
+	removedUsages?: Map<SymbolLocation, Symbol>,
+): void {
+	removeUsages(symbol as MutableLocalSymbol, predicate, removedUsages)
+}
+
+export function clearLocalSymbols(
+	node: AstNode,
+	{ uri, contributor, predicate }: SymbolClearOptions,
+	removedUsages: Map<SymbolLocation, Symbol>,
+): void {
+	for (const table of LocalSymbol.getLocalsToLeaves(node)) {
+		forEachSymbol(table, symbol => {
+			removeLocalUsages(
+				symbol,
+				entry =>
+					(uri === undefined || entry.location.uri === uri)
+					&& (contributor === undefined || entry.location.contributor === contributor)
+					&& (!predicate || predicate(entry)),
+				removedUsages,
+			)
+		})
+		trim(table as MutableLocalSymbolTable)
+	}
+}
+
+function trim(table: MutableLocalSymbolTable): void {
+	const trimMap = (map: MutableSymbolMap<MutableLocalSymbol>) => {
+		for (const symbol of Object.values(map)) {
+			if (symbol.members) {
+				trimMap(symbol.members)
+			}
+			if (isTrimmable(symbol)) {
+				delete map[symbol.identifier]
+			}
+		}
+	}
+	for (const map of Object.values(table)) {
+		if (map) {
+			trimMap(map)
+		}
 	}
 }

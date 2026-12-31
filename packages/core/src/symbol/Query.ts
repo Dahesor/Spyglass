@@ -1,7 +1,7 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type { AstNode } from '../node/index.js'
 import type { RangeLike } from '../source/index.js'
-import { LocalSymbol } from './local.js'
+import { enterLocalSymbol, LocalSymbol } from './local.js'
 import type { SymbolService, SymbolTableTarget } from './Service.js'
 import type {
 	MutableSymbolMap,
@@ -21,8 +21,7 @@ import {
 	SymbolSourceType,
 	SymbolVisibility,
 } from './Symbol.js'
-import { SymbolUtil } from './util.js'
-import { canonicalContribution } from './util/view.js'
+import { canonicalContribution, SymbolUtil } from './util.js'
 
 export type SymbolQueryScope = SymbolTableTarget | { kind: 'lexical'; node: AstNode }
 
@@ -49,8 +48,7 @@ export interface SymbolAddition {
 	/** Omit to preserve the symbol's current subcategory. */
 	subcategory?: string
 	/**
-	 * For global symbols, create or update a contribution and bind any accompanying
-	 * usage to it. Omit to resolve usage ownership dynamically.
+	 * For global symbols, create or update a contribution. Omit to resolve usage ownership dynamically.
 	 * Local symbols merge metadata into their single contribution.
 	 */
 	contribution?: SymbolContributionInput
@@ -340,14 +338,17 @@ export class SymbolQuery {
 	/**
 	 * Create or update the symbol and bind the supplied usage node to it.
 	 *
-	 * @throws If the path is empty, the parent is missing, or a local symbol
-	 * receives global-only contribution fields.
+	 * @throws If the path is empty or the parent is missing.
 	 */
-	@delayModeSupport
 	enter(addition: SymbolAddition): this {
+		this.service.runOrDefer(() => this.#enter(addition))
+		return this
+	}
+
+	#enter(addition: SymbolAddition): void {
 		const target = this.#target
-		const symbol = target.kind === 'local'
-			? LocalSymbol.enter(
+		if (target.kind === 'local') {
+			enterLocalSymbol(
 				target.table,
 				this.category,
 				this.path,
@@ -355,17 +356,15 @@ export class SymbolQuery {
 				this.#doc,
 				this.#currentContributor,
 			)
-			: this.service.storage.enter(
+		} else {
+			this.service.storage.enter(
 				this.category,
 				this.path,
 				addition,
 				this.#doc,
 				this.#currentContributor,
 			)
-		if (addition.usage?.node) {
-			addition.usage.node.symbol = symbol
 		}
-		return this
 	}
 
 	declare({ node, access, ...metadata }: SymbolDeclaration): this {
@@ -389,12 +388,13 @@ export class SymbolQuery {
 	 * Replaces the data returned by {@link SymbolUtil.getCanonicalData} while preserving
 	 * its owner. Does nothing if the symbol has no visible public contribution.
 	 */
-	@delayModeSupport
 	amendCanonicalData(data: unknown): this {
-		const contribution = canonicalContribution(this.symbol)
-		if (contribution) {
-			this.enter({ contribution: { identifier: contribution.identifier, data } })
-		}
+		this.service.runOrDefer(() => {
+			const contribution = canonicalContribution(this.symbol)
+			if (contribution) {
+				this.#enter({ contribution: { identifier: contribution.identifier, data } })
+			}
+		})
 		return this
 	}
 
@@ -505,17 +505,5 @@ export class SymbolQuery {
 
 	get representation() {
 		return `${this.category}.${this.path.join('/')}`
-	}
-}
-
-function delayModeSupport<This extends { readonly service: SymbolService }, Args extends unknown[]>(
-	_target: { readonly service: SymbolService },
-	_name: string,
-	descriptor: TypedPropertyDescriptor<(this: This, ...args: Args) => This>,
-): void {
-	const method = descriptor.value!
-	descriptor.value = function(...args: Args): This {
-		this.service.runOrDefer(() => method.apply(this, args))
-		return this
 	}
 }

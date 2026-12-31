@@ -1,8 +1,17 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
+import { StateProxy } from '../common/StateProxy.js'
 import type { AstNode } from '../node/index.js'
-import { LocalSymbol, type LocalSymbolContext, type LocalSymbolTable } from './local.js'
+import {
+	clearLocalSymbols,
+	findLocalTable,
+	LocalSymbol,
+	type LocalSymbolContext,
+	type LocalSymbolTable,
+	type LocalSymbolVisibility,
+	removeLocalUsages,
+} from './local.js'
 import { SymbolQuery } from './Query.js'
-import type { SymbolStorage } from './Storage.js'
+import { getSymbolResolution, type SymbolStorage } from './Storage.js'
 import type {
 	AllCategory,
 	Symbol,
@@ -13,8 +22,9 @@ import type {
 	SymbolView,
 } from './Symbol.js'
 import { createSymbolMap, SymbolPath } from './Symbol.js'
-import { removeUsages, SymbolUtil } from './util.js'
-import { isVisible, resolveSymbol, selectedMetadata } from './util/view.js'
+import { SymbolUtil } from './util.js'
+import { canResolveDirectly, createSymbolView } from './util/resolution.js'
+import { boundLocation, type BoundNode, hasUsages } from './util/table.js'
 
 export type SymbolTableTarget =
 	| { kind: 'local'; table: LocalSymbolTable }
@@ -182,6 +192,20 @@ export class SymbolService {
 		return this.queryInTable({ kind: 'global' }, doc, category, ...path)
 	}
 
+	/**
+	 * Query in only the nearest local scope
+	 * @throws If the requested scope has no local table.
+	 */
+	queryLocal(
+		{ doc, node }: LocalSymbolContext,
+		scope: LocalSymbolVisibility,
+		category: string,
+		...path: string[]
+	): SymbolQuery {
+		const table = findLocalTable(node, scope)
+		return this.queryInTable({ kind: 'local', table }, doc, category, ...path)
+	}
+
 	/** Query an explicit declared target without lexical fallback. */
 	queryInTable(
 		target: SymbolTableTarget,
@@ -192,14 +216,46 @@ export class SymbolService {
 		return new SymbolQuery(this, target, doc, category, path, this.#currentContributor)
 	}
 
-	/** Clear a document's global contributions and its AST-local symbols*/
+	/** Clear matching local usages and their bindings in this subtree. */
+	clearLocal(node: AstNode, options: SymbolClearOptions): void {
+		this.#clearScopes(node, options, 'local')
+	}
+
+	/** Clear a document's global and local contributions and their AST bindings. */
 	clearDocument(node: AstNode, options: SymbolClearOptions & { uri: string }): void {
-		this.clear(options)
-		LocalSymbol.clear(this, node, options)
+		this.#clearScopes(node, options, 'document')
+	}
+
+	#clearScopes(node: AstNode, options: SymbolClearOptions, scope: 'local' | 'document'): void {
+		this.runOrDefer(() => {
+			const removed = new Map<SymbolLocation, Symbol>()
+			const root = StateProxy.dereference(node)
+			try {
+				if (scope === 'document') {
+					this.storage.clear(options, removed)
+				}
+				clearLocalSymbols(root, options, removed)
+			} finally {
+				if (removed.size) {
+					clearBindings(root)
+				}
+			}
+			function clearBindings(current: BoundNode): void {
+				const location = current[boundLocation]
+				if (location && current.symbol && removed.get(location) === current.symbol) {
+					delete current[boundLocation]
+					delete current.symbol
+				}
+				for (const child of current.children ?? []) {
+					clearBindings(child)
+				}
+			}
+		})
 	}
 
 	/**
-	 * Clear contributions by origin and usages by location.
+	 * Clear global contributions by origin and usages by location.
+	 * Use `clearDocument` to also clear AST bindings.
 	 */
 	clear(options: SymbolClearOptions): void {
 		this.runOrDefer(() => this.storage.clear(options))
@@ -231,7 +287,7 @@ export class SymbolService {
 	): void {
 		this.runOrDefer(() => {
 			if (LocalSymbol.is(symbol)) {
-				removeUsages(symbol, predicate)
+				removeLocalUsages(symbol, predicate)
 			} else {
 				this.storage.removeLocations(symbol, predicate)
 			}
@@ -264,17 +320,22 @@ export class SymbolService {
 		return symbols
 	}
 
+	#selectedMetadata(raw: Symbol, uri: string | undefined) {
+		const symbol = raw.isLocal ? raw : StateProxy.dereference(raw)
+		if (symbol.isLocal || canResolveDirectly(symbol)) {
+			return symbol.contributions[0]
+		}
+		const resolution = getSymbolResolution(symbol, this.storage.resolveResourceLocation)
+		return resolution.selectVariant(uri)?.contribution
+	}
+
 	/**
 	 * @returns The ultimate symbol being pointed by the passed-in `symbol`'s alias.
 	 */
 	resolveAlias(symbol: Symbol | undefined, uri?: string): Symbol | undefined {
 		let visited: Set<Symbol> | undefined
 		while (symbol) {
-			const alias: SymbolPath | undefined = selectedMetadata(
-				symbol,
-				uri,
-				this.storage.resolveResourceLocation,
-			)?.relations?.aliasOf
+			const alias = this.#selectedMetadata(symbol, uri)?.relations?.aliasOf
 			if (!alias) {
 				return symbol
 			}
@@ -307,16 +368,32 @@ export class SymbolService {
 		return ans
 	}
 
-	resolve(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
-		return resolveSymbol(symbol, uri, this.storage.resolveResourceLocation)
+	resolve(raw: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
+		if (!raw) {
+			return undefined
+		}
+		const symbol = raw.isLocal ? raw : StateProxy.dereference(raw)
+		if (symbol.isLocal || canResolveDirectly(symbol)) {
+			return symbol.contributions.length || hasUsages(symbol.usages)
+				? createSymbolView(raw, symbol.contributions[0], symbol.usages)
+				: undefined
+		}
+		return getSymbolResolution(symbol, this.storage.resolveResourceLocation).selectView(uri)
 	}
 
 	viewFromContext(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
 		return this.resolve(symbol, uri)
 	}
 
-	isVisible(symbol: Symbol, uri: string | undefined): boolean {
-		return isVisible(symbol, uri, this.storage.resolveResourceLocation)
+	isVisible(raw: Symbol, uri: string | undefined): boolean {
+		if (raw.isLocal) {
+			return true
+		}
+		const symbol = StateProxy.dereference(raw)
+		if (canResolveDirectly(symbol)) {
+			return !!symbol.contributions.length || hasUsages(symbol.usages)
+		}
+		return !!getSymbolResolution(symbol, this.storage.resolveResourceLocation).selectVariant(uri)
 	}
 
 	/** @returns Whether the file symbol exists but is inaccessible from the given URI. */

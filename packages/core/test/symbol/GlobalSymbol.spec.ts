@@ -10,7 +10,7 @@ describe('GlobalSymbol', () => {
 		const node: AstNode = { type: 'file', range: Range.create(0) }
 		node.locals = LocalSymbol.createTable()
 		const proxy = StateProxy.create(node)
-		LocalSymbol.queryInsideScope(util, { doc, node: proxy }, 1, 'function', 'demo:test').enter({
+		util.queryLocal({ doc, node: proxy }, 1, 'function', 'demo:test').enter({
 			contribution: { data: { target: 'demo:target' } },
 			usage: { type: 'declaration' },
 		})

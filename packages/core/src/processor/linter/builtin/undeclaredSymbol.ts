@@ -1,12 +1,8 @@
 import { localeQuote, localize } from '@spyglassmc/locales'
-import type { DeepReadonly } from '../../../common/index.js'
-import { Arrayable, ResourceLocation } from '../../../common/index.js'
 import type { AstNode } from '../../../node/index.js'
-import type { LinterContext } from '../../../service/index.js'
 import { LinterSeverity, SymbolLinterConfig as Config } from '../../../service/index.js'
 import type { LanguageErrorInfo } from '../../../source/LanguageError.js'
-import type { Symbol } from '../../../symbol/index.js'
-import { LocalSymbol, LocalSymbolVisibility, SymbolUtil } from '../../../symbol/index.js'
+import { SymbolUtil } from '../../../symbol/index.js'
 import type { Linter } from '../Linter.js'
 
 export const undeclaredSymbol: Linter<AstNode> = (node, ctx) => {
@@ -18,23 +14,7 @@ export const undeclaredSymbol: Linter<AstNode> = (node, ctx) => {
 	if (view ? SymbolUtil.isDeclared(view) : SymbolUtil.isFromFile(resolvedSymbol)) {
 		return
 	}
-	const action = getAction(ctx.ruleValue as Config, node.symbol, ctx)
-	if (Config.Action.isDeclare(action)) {
-		const visibility = getVisibility(action.declare)
-		const query = visibility === undefined
-			? ctx.symbols.query(ctx.doc, node.symbol.category, ...node.symbol.path)
-			: LocalSymbol.queryInsideScope(
-				ctx.symbols,
-				{ doc: ctx.doc, node },
-				visibility,
-				node.symbol.category,
-				...node.symbol.path,
-			)
-		query.enter({
-			contribution: visibility === undefined ? {} : undefined,
-			usage: { type: 'declaration', node },
-		})
-	}
+	const action = Config.getAction(ctx.ruleValue as Config, node.symbol, ctx.logger)
 	if (!ctx.isDependency && Config.Action.isReport(action)) {
 		const info: LanguageErrorInfo = {}
 		const uriBuilder = ctx.meta.getUriBuilder(node.symbol.category)
@@ -64,82 +44,5 @@ export const undeclaredSymbol: Linter<AstNode> = (node, ctx) => {
 			info,
 			severityOverride,
 		)
-	}
-}
-
-function getAction(
-	config: Config,
-	symbol: DeepReadonly<Symbol>,
-	ctx: LinterContext,
-): Config.Action | undefined {
-	if (Config.Action.is(config)) {
-		return config
-	}
-
-	function test(conditions: Arrayable<Config.Condition>): boolean {
-		function testSingleCondition(condition: Config.Condition): boolean {
-			const resourceLocation = ResourceLocation.lengthen(symbol.identifier)
-			const namespace = resourceLocation.slice(
-				0,
-				resourceLocation.indexOf(ResourceLocation.NamespacePathSep),
-			)
-			return ((condition.category
-				? Arrayable.toArray(condition.category).includes(symbol.category)
-				: true)
-				&& (condition.namespace
-					? Arrayable.toArray(condition.namespace).includes(namespace)
-					: true)
-				&& (condition.excludeNamespace
-					? !Arrayable.toArray(condition.excludeNamespace).includes(namespace)
-					: true)
-				&& (condition.pattern
-					? Arrayable.toArray(condition.pattern).some((p) =>
-						new RegExp(p).test(symbol.identifier)
-					)
-					: true)
-				&& (condition.excludePattern
-					? !Arrayable.toArray(condition.excludePattern).some((p) =>
-						new RegExp(p).test(symbol.identifier)
-					)
-					: true))
-		}
-		try {
-			return Arrayable.toArray(conditions).some(testSingleCondition)
-		} catch (e) {
-			// Illegal RegExp.
-			ctx.logger.error(
-				'[undeclaredSymbol#getAction] Likely encountered an illegal regular expression in the config',
-				e,
-			)
-			return false
-		}
-	}
-
-	function evaluateComplexes(complexes: Arrayable<Config.Complex>): Config.Action | undefined {
-		for (const complex of Arrayable.toArray(complexes)) {
-			if (complex.if && !test(complex.if)) {
-				continue
-			}
-
-			return complex.override
-				? evaluateComplexes(complex.override) ?? complex.then
-				: complex.then
-		}
-		return undefined
-	}
-
-	return evaluateComplexes(config)
-}
-
-function getVisibility(
-	input: Exclude<Config.DeclareAction['declare'], undefined>,
-): LocalSymbolVisibility | undefined {
-	switch (input) {
-		case 'block':
-			return LocalSymbolVisibility.Block
-		case 'file':
-			return LocalSymbolVisibility.File
-		case 'public':
-			return undefined
 	}
 }

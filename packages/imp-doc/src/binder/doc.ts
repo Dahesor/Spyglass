@@ -22,8 +22,7 @@ export function declareDocSymbol(
 		data: node.symbolData,
 	}
 	if (first.visibility === 'local') {
-		return core.LocalSymbol.queryInsideScope(
-			ctx.symbols,
+		return ctx.symbols.queryLocal(
 			{ doc: ctx.doc, node: field },
 			core.LocalSymbolVisibility.File,
 			category,

@@ -14,7 +14,7 @@ export namespace SymbolImport {
 		}
 		const resolveResourceLocation = service.storage.resolveResourceLocation
 		const sourceResolution = getSymbolResolution(symbol, resolveResourceLocation)
-		const source = sourceResolution.selectBinding(uri)
+		const source = sourceResolution.selectVariant(uri)
 		if (
 			!source || (source.access.visibility !== SymbolVisibility.Public
 				&& source.access.visibility !== SymbolVisibility.Protected)
@@ -45,10 +45,10 @@ export namespace SymbolImport {
 			return undefined
 		}
 		const resolution = getSymbolResolution(imported, resolveResourceLocation)
-		const binding = resolution.getBindingsByContributionId(candidate.identifier).find(b =>
-			b.access.visibility === source.access.visibility
+		const variant = resolution.getVariantsByContributionId(candidate.identifier).find(v =>
+			v.access.visibility === source.access.visibility
 		)
-		return binding && resolution.getView(binding)
+		return variant && resolution.getView(variant)
 	}
 
 	/** Replace a dependency's entire snapshot. */

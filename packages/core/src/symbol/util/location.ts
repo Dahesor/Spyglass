@@ -7,16 +7,6 @@ import type {
 	SymbolUsages,
 	SymbolUsageType,
 } from '../Symbol.js'
-import { SymbolUsageTypes } from '../Symbol.js'
-
-export function hasUsages(usages: SymbolUsages): boolean {
-	for (const type of SymbolUsageTypes) {
-		if (usages[type]?.length) {
-			return true
-		}
-	}
-	return false
-}
 
 export function appendUsage(
 	usages: MutableSymbolUsages,
@@ -32,42 +22,88 @@ type InternalUsageMetadata =
 	// from a dependency
 	| { contributionId?: never; importedFrom: string; importedTargets?: readonly string[] }
 
-type StoredSymbolLocation = SymbolLocation & Partial<InternalUsageMetadata>
-
 const internalMetadata = new WeakMap<SymbolLocation, InternalUsageMetadata>()
+
+const detached = new WeakSet<GlobalSymbol>()
+
+export function hasDetachedUsages(symbol: GlobalSymbol): boolean {
+	return detached.has(symbol)
+}
+
+function contributionLookup(symbol: GlobalSymbol) {
+	const contributions = symbol.contributions
+	if (contributions.length <= 1) {
+		return (id: string) => contributions[0]?.identifier === id
+	}
+	const ids = new Set(contributions.map(c => c.identifier))
+	return (id: string) => ids.has(id)
+}
+
+export function refreshDetachedUsages(symbol: GlobalSymbol): void {
+	const hasContribution = contributionLookup(symbol)
+	for (const locations of Object.values(symbol.usages)) {
+		for (const location of locations) {
+			const id = getInternalMetadata(location)?.contributionId
+			if (id !== undefined && !hasContribution(id)) {
+				detached.add(symbol)
+				return
+			}
+		}
+	}
+	detached.delete(symbol)
+}
+
+export function activeUsages(raw: GlobalSymbol): SymbolUsages {
+	const symbol = StateProxy.dereference(raw)
+	if (!hasDetachedUsages(symbol)) {
+		return raw.usages
+	}
+	const hasContribution = contributionLookup(symbol)
+	const result: MutableSymbolUsages = {}
+	for (const [type, locations] of Object.entries(symbol.usages)) {
+		const active = locations.filter(location => {
+			const id = getInternalMetadata(location)?.contributionId
+			return id === undefined || hasContribution(id)
+		})
+		if (active.length) {
+			result[type as keyof SymbolUsages] = active
+		}
+	}
+	return result
+}
 
 export function setInternalMetadata(
 	location: SymbolLocation,
-	binding: InternalUsageMetadata,
+	metadata: InternalUsageMetadata,
 ): void {
-	internalMetadata.set(StateProxy.dereference(location), binding)
+	internalMetadata.set(StateProxy.dereference(location), metadata)
 }
 
 export function getInternalMetadata(location: SymbolLocation): InternalUsageMetadata | undefined {
 	return internalMetadata.get(StateProxy.dereference(location))
 }
 
+type StoredSymbolLocation = SymbolLocation & Partial<InternalUsageMetadata>
+
 export function storeLocation(
 	location: SymbolLocation,
-	binding: InternalUsageMetadata,
+	metadata: InternalUsageMetadata,
 ): StoredSymbolLocation {
-	return { ...location, ...binding }
+	return { ...location, ...metadata }
 }
 
-/** Keep the existing cache format without exposing bookkeeping on live locations. */
 export function storeUsages(usages: SymbolUsages): SymbolUsages {
 	return Object.fromEntries(
 		Object.entries(usages).map(([type, locations]) => [
 			type,
 			locations.map((location): StoredSymbolLocation => {
-				const binding = getInternalMetadata(location)
-				return binding ? storeLocation(location, binding) : location
+				const metadata = getInternalMetadata(location)
+				return metadata ? storeLocation(location, metadata) : location
 			}),
 		]),
 	)
 }
 
-/** Restore bindings on an owned copy, leaving the caller's cache untouched. */
 export function restoreUsages(symbol: MutableGlobalSymbol): void {
 	const { usages } = symbol
 	const hasContribution = contributionLookup(symbol)
@@ -82,6 +118,9 @@ export function restoreUsages(symbol: MutableGlobalSymbol): void {
 			const { contributionId, importedFrom, importedTargets, ...location } = stored
 			if (contributionId !== undefined) {
 				setInternalMetadata(location, { contributionId })
+				if (!hasContribution(contributionId)) {
+					detached.add(symbol)
+				}
 			} else if (importedFrom !== undefined) {
 				setInternalMetadata(location, { importedFrom, importedTargets })
 			}

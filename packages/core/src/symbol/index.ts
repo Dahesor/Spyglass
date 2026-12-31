@@ -1,5 +1,10 @@
 export * from './imported.js'
-export * from './local.js'
+export {
+	LocalSymbol,
+	type LocalSymbolContext,
+	type LocalSymbolTable,
+	LocalSymbolVisibility,
+} from './local.js'
 export * from './Query.js'
 export * from './Service.js'
 export { SymbolStorage } from './Storage.js'

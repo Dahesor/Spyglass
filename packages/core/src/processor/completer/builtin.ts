@@ -22,10 +22,10 @@ import type {
 } from '../../node/index.js'
 import { AstNode } from '../../node/index.js'
 import type { CompleterContext, MetaRegistry } from '../../service/index.js'
-import { LinterConfigValue } from '../../service/index.js'
+import { LinterConfigValue, SymbolLinterConfig } from '../../service/index.js'
 import type { RangeLike } from '../../source/index.js'
 import { Range } from '../../source/index.js'
-import type { SymbolView } from '../../symbol/index.js'
+import type { Symbol, SymbolView } from '../../symbol/index.js'
 import { SymbolUtil } from '../../symbol/index.js'
 import type { ColorTokenType } from '../colorizer/index.js'
 import type { Completer } from './Completer.js'
@@ -167,8 +167,45 @@ export function record<K extends AstNode, V extends AstNode, N extends RecordBas
 	}
 }
 
+function createSymbolFilter(ctx: CompleterContext): (view: SymbolView) => boolean {
+	// borrow the linter config for now
+	const config = LinterConfigValue.destruct(ctx.config.lint.undeclaredSymbol)?.ruleValue
+	if (!SymbolLinterConfig.is(config)) {
+		return SymbolUtil.isDeclared
+	}
+	let usedInFile: Set<Symbol> | undefined
+	return view => {
+		if (SymbolUtil.isDeclared(view)) {
+			return true
+		}
+		const action = SymbolLinterConfig.getAction(config, view, ctx.logger)
+		if (!SymbolLinterConfig.Action.isSuggest(action) || action.suggest === 'none') {
+			return false
+		}
+		const references = view.reference
+		if (!references?.length) {
+			return false
+		}
+		if (action.suggest === 'project' || references[0].uri === ctx.doc.uri) {
+			return true
+		}
+		if (references.length === 1) {
+			return false
+		}
+		// Skip long reference lists for symbols absent from this document.
+		if (!view.symbol.isLocal) {
+			usedInFile ??= new Set(ctx.symbols.getSymbolsInFile(ctx.doc.uri))
+			if (!usedInFile.has(view.symbol)) {
+				return false
+			}
+		}
+		return references.some(location => location.uri === ctx.doc.uri)
+	}
+}
+
 export const resourceLocation: Completer<ResourceLocationNode> = (node, ctx) => {
 	const config = LinterConfigValue.destruct(ctx.config.lint.idOmitDefaultNamespace)
+	const shouldSuggest = createSymbolFilter(ctx)
 
 	const includeEmptyNamespace = !node.options.requireCanonical && node.namespace === ''
 	const includeDefaultNamespace = node.options.requireCanonical || config?.ruleValue !== true
@@ -223,10 +260,7 @@ export const resourceLocation: Completer<ResourceLocationNode> = (node, ctx) => 
 					}
 					continue
 				}
-				if (
-					!symbol.declaration?.length && !symbol.definition?.length
-					&& !symbol.implementation?.length
-				) {
+				if (!shouldSuggest(symbol)) {
 					continue
 				}
 			}
@@ -359,6 +393,7 @@ export function escapeString(value: string, quote?: Quote) {
 
 export const symbol: Completer<SymbolBaseNode> = (node, ctx) => {
 	const path = node.options.parentPath ?? []
+	const shouldSuggest = createSymbolFilter(ctx)
 
 	const symbols = ctx.symbols.query(
 		{ doc: ctx.doc, node: node as SymbolBaseNode },
@@ -366,7 +401,7 @@ export const symbol: Completer<SymbolBaseNode> = (node, ctx) => {
 		...path,
 	).visibleMemberViews
 	return Object.entries(symbols)
-		.filter(([, view]) => SymbolUtil.isDeclared(view))
+		.filter(([, view]) => shouldSuggest(view))
 		.map(([k, v]) => {
 			const item = CompletionItem.create(k, node, {
 				kind: CompletionKind.Variable,
