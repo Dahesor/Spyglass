@@ -217,15 +217,28 @@ export class SymbolQuery {
 	 */
 	get visibleMemberViews(): Record<string, SymbolView> {
 		const result: Record<string, SymbolView> = Object.create(null)
+		this.forEachVisibleMemberView((key, view) => {
+			result[key] = view
+		})
+		return result
+	}
+
+	/** Visit visible members in key's order. Return `false` from the callback to stop early. */
+	forEachVisibleMemberView(
+		fn: (this: void, identifier: string, view: SymbolView) => boolean | void,
+	): this {
 		const candidates = this.#candidates
 		const uri = this.#uri
+		// TODO: resolve() called repeatedly for each candidate with the same uri
+		// should be optimized to avoid reapting some of its work
+		// which should help improve performance for the completer
 		for (const key of Object.keys(candidates)) {
 			const view = this.service.resolve(candidates[key], uri)
-			if (view) {
-				result[key] = view
+			if (view && fn(key, view) === false) {
+				break
 			}
 		}
-		return result
+		return this
 	}
 
 	/**

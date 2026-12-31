@@ -444,42 +444,48 @@ export const jeFileUriPredicate: UriPredicate = (uri, ctx) => {
 	return rels.some((rel) => getCandidateResourcesForRel(rel).length > 0)
 }
 
+const MaxCachedResourceLocations = 512
+
 export function registerResourceLocationResolver(meta: MetaRegistry): void {
-	// Single Cache. Should be sufficient for most cases
-	// since users are likely to work on a single file at a time
-	let previousUri: string | undefined
+	const locations = new Map<string, ResourceLocation | undefined>()
 	let previousRoots: readonly RootUriString[] | undefined
 	let previousVersion: string | undefined
 	let previousRevision = -1
 	let previousProject: ContextBase['project'] | undefined
-	let location: ResourceLocation | undefined
 	meta.resolveResourceLocation = (uri, ctx) => {
 		const version = ctx.project['loadedVersion']
 		if (
-			uri !== previousUri || ctx.roots !== previousRoots || version !== previousVersion
+			ctx.roots !== previousRoots || version !== previousVersion
 			|| ctx.project !== previousProject || resourceRevision !== previousRevision
 		) {
-			previousUri = uri
+			locations.clear()
 			previousRoots = ctx.roots
 			previousVersion = version
 			previousProject = ctx.project
 			previousRevision = resourceRevision
-			location = undefined
-			try {
-				const parts = dissectUri(uri, ctx)
-				if (parts) {
-					location = Object.freeze({
-						namespace: parts.namespace,
-						path: Object.freeze(parts.identifier.split('/')),
-						isTag: parts.category.startsWith('tag/'),
-					})
-				}
-			} catch (error) {
-				if (!(error instanceof URIError)) {
-					throw error
-				}
+		}
+		let location = locations.get(uri)
+		if (location || locations.has(uri)) {
+			return location
+		}
+		try {
+			const parts = dissectUri(uri, ctx)
+			if (parts) {
+				location = Object.freeze({
+					namespace: parts.namespace,
+					path: Object.freeze(parts.identifier.split('/')),
+					isTag: parts.category.startsWith('tag/'),
+				})
+			}
+		} catch (error) {
+			if (!(error instanceof URIError)) {
+				throw error
 			}
 		}
+		if (locations.size >= MaxCachedResourceLocations) {
+			locations.delete(locations.keys().next().value!)
+		}
+		locations.set(uri, location)
 		return location
 	}
 }

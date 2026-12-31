@@ -211,7 +211,11 @@ export class SymbolStorage {
 		{ uri, contributor, predicate }: SymbolClearOptions,
 		removedUsages?: Map<SymbolLocation, Symbol>,
 	): void {
-		for (const key of this.getPaths(uri, contributor)) {
+		const counts = new Map<string, number>()
+		this.#forEachPath(uri, contributor, (count, key) => {
+			counts.set(key, (counts.get(key) ?? 0) + count)
+		})
+		for (const [key, count] of counts) {
 			const { category, path } = SymbolPath.fromString(key)
 			const { symbol } = lookupSymbolInTable(this.#table, category, path)
 			if (symbol) {
@@ -223,6 +227,7 @@ export class SymbolStorage {
 						&& (!predicate || predicate(entry)),
 					predicate !== undefined,
 					removedUsages,
+					uri !== undefined && !predicate ? count : undefined,
 				)
 			}
 		}
@@ -249,8 +254,9 @@ export class SymbolStorage {
 		predicate: (entry: SymbolLocationEntry) => boolean,
 		removeLinked: boolean,
 		removedUsages?: Map<SymbolLocation, Symbol>,
+		count?: number,
 	): void {
-		const removedLocations = removeUsages(symbol, predicate, removedUsages)
+		const removedLocations = removeUsages(symbol, predicate, removedUsages, count)
 		if (!removedLocations.length) {
 			return
 		}
@@ -292,21 +298,27 @@ export class SymbolStorage {
 	 * @returns A new set of distinct symbol paths serialized by {@link SymbolPath.toString}.
 	 */
 	getPaths(uri?: string, contributor?: string): Set<string> {
+		const paths = new Set<string>()
+		this.#forEachPath(uri, contributor, (_, path) => paths.add(path))
+		return paths
+	}
+
+	#forEachPath(
+		uri: string | undefined,
+		contributor: string | undefined,
+		visit: (count: number, path: string) => void,
+	): void {
 		const selected = this.#usagesByContributor.get(contributor)
 		const caches = contributor === undefined
 			? this.#usagesByContributor.values()
 			: selected
 			? [selected]
 			: []
-		const paths = new Set<string>()
 		for (const cache of caches) {
 			for (const set of uri !== undefined ? [cache.uris.get(uri)] : cache.uris.values()) {
-				for (const path of set?.keys() ?? []) {
-					paths.add(path)
-				}
+				set?.forEach(visit)
 			}
 		}
-		return paths
 	}
 
 	getContributedSymbols(uri: string): Iterable<GlobalSymbol> {

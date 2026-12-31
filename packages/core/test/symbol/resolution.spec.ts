@@ -16,6 +16,28 @@ const other = 'file:///pack/data/other/function/use.mcfunction'
 const node = () => ({ type: 'symbol', range: Range.create(0, 3) })
 
 describe('contextual symbol resolution', () => {
+	it('visits visible member views in key order and stops when requested', t => {
+		const service = new SymbolService(new SymbolStorage())
+		for (const key of ['first', 'hidden', 'second', 'last']) {
+			service.query(doc, 'objective', key).declare({
+				node: node(),
+				desc: key,
+				access: key === 'hidden'
+					? [{ visibility: Visibility.Private, visibleWithin: [{ uri: doc }] }]
+					: [{ visibility: Visibility.Public }],
+			})
+		}
+		const query = service.query(file, 'objective')
+		const visited: string[] = []
+		query.forEachVisibleMemberView((key, view) => {
+			t.assert.equal(view.desc, key)
+			visited.push(key)
+			return key !== 'second'
+		})
+		t.assert.deepEqual(visited, ['first', 'second'])
+		t.assert.deepEqual(Object.keys(query.visibleMemberViews), ['first', 'second', 'last'])
+	})
+
 	it('shares the last supplied subcategory across usages, views and dependency imports', t => {
 		const service = new SymbolService(new SymbolStorage())
 		const query = service.query(file, 'test', 'item')

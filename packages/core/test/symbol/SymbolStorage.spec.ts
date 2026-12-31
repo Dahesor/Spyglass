@@ -113,6 +113,31 @@ describe('SymbolStorage ownership', () => {
 		t.assert.equal(service.storage.lookup('test', ['x']).symbol, undefined)
 	})
 
+	it('clears interleaved file usages across types and contributors in order', t => {
+		const storage = new SymbolStorage()
+		const other = 'file:///other'
+		const add = (uri: string, contributor = 'binder') =>
+			storage.enter('test', ['x'], { usage: { type: 'reference' } }, uri, contributor)
+		const symbol = add(other)
+		add(doc.uri)
+		add(doc.uri, 'checker')
+		add(doc.uri)
+		add(other, 'checker')
+		storage.enter('test', ['x'], { usage: { type: 'implementation' } }, doc, 'binder')
+		const [first, , checker, , last] = symbol.usages.reference!
+
+		storage.clear({ uri: doc.uri, contributor: 'binder' })
+		t.assert.equal(symbol.usages.implementation, undefined)
+		t.assert.deepEqual(symbol.usages.reference, [first, checker, last])
+		t.assert.equal(storage.getPaths(doc.uri, 'binder').size, 0)
+
+		add(doc.uri)
+		storage.clear({ uri: doc.uri })
+		t.assert.deepEqual(symbol.usages.reference, [first, last])
+		t.assert.equal(storage.getPaths(doc.uri).size, 0)
+		t.assert.equal(storage.getPaths(other).size, 1)
+	})
+
 	it('preserves the symbol and its indexes if a removal predicate throws', t => {
 		const storage = new SymbolStorage()
 		const symbol = storage.enter('test', ['x'], {

@@ -464,7 +464,9 @@ export interface SymbolContribution extends DeepReadonly<SymbolMetadata> {
 
 /** Visibility rules. Different checks are ANDed together within a single rule */
 export interface VisibilityRule {
-	/** Glob pattern to check.*/
+	/** Exact document URI */
+	uri?: string
+	/** Glob pattern matched against the document URI. */
 	glob?: string
 	/** Exact resource namespace. */
 	namespace?: string

@@ -45,13 +45,44 @@ export function removeUsages(
 	symbol: MutableLocalSymbol | MutableGlobalSymbol,
 	predicate: (entry: SymbolLocationEntry) => boolean,
 	removedUsages?: Map<SymbolLocation, Symbol>,
+	count?: number,
 ): SymbolLocation[] {
 	const removed: SymbolLocation[] = []
 	const replacements: MutableSymbolUsages = {}
 	for (const type of SymbolUsageTypes) {
+		if (removed.length === count) {
+			break
+		}
 		const locations = symbol.usages[type]
 		if (!locations) {
 			continue
+		}
+		if (count !== undefined) {
+			let first = -1
+			let last = -1
+			let matches = 0
+			for (let i = locations.length - 1; i >= 0 && removed.length + matches < count; i--) {
+				if (predicate({ location: locations[i], symbol, type })) {
+					if (last === -1) {
+						last = i
+					}
+					first = i
+					matches++
+				}
+			}
+			if (!matches) {
+				continue
+			}
+			if (last - first + 1 === matches) {
+				for (let i = first; i <= last; i++) {
+					removed.push(locations[i])
+				}
+				const prefix = locations.slice(0, first)
+				replacements[type] = last === locations.length - 1
+					? prefix
+					: prefix.concat(locations.slice(last + 1))
+				continue
+			}
 		}
 		const retained = locations.filter(location => {
 			if (!predicate({ location, symbol, type })) {

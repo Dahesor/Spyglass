@@ -103,7 +103,7 @@ function resolveDocAccess(node: DocNode, ctx: core.BinderContext): NonNullable<D
 		if (access.visibility === Private || access.visibility === Protected) {
 			const rules = access.visibility === Private ? privateRules : protectedRules
 			for (const rule of access.visibleWithin) {
-				rules.set(JSON.stringify([rule.glob, rule.namespace, rule.path]), rule)
+				rules.set(JSON.stringify([rule.uri, rule.glob, rule.namespace, rule.path]), rule)
 			}
 		}
 	}

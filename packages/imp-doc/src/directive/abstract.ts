@@ -263,12 +263,9 @@ export abstract class ScopedAccessModifierDirective extends AccessModifierDirect
 				argument.value,
 			)
 	}
-	private escapeGlob(value: string): string {
-		return value.replace(/[\\*?\[\]{}()!+@]/g, '\\$&')
-	}
 	protected parentRules(value: string, ctx: core.BinderContext): core.VisibilityRules {
 		const location = ctx.meta.resolveResourceLocation?.(ctx.doc.uri, ctx)
-		const self = { glob: this.escapeGlob(ctx.doc.uri) }
+		const self = { uri: ctx.doc.uri }
 		if (!location) {
 			return [self]
 		}
@@ -292,7 +289,7 @@ export abstract class ScopedAccessModifierDirective extends AccessModifierDirect
 		if (!core.StringNode.is(within)) {
 			return undefined
 		}
-		const self = { glob: this.escapeGlob(ctx.doc.uri) }
+		const self = { uri: ctx.doc.uri }
 		if (!this.isValidWithin(directive, ctx.doc.getText())) {
 			return [self]
 		}

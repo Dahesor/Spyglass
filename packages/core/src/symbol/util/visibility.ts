@@ -4,135 +4,65 @@ import type { VisibilityRule } from '../Symbol.js'
 
 export type ResourceLocationResolver = (uri: string) => ResourceLocation | undefined
 
-// It should be quite common for multiple contributions to share the same scope
-// So caching should help here
-interface VisibilityPredicate {
-	matches(uri: string, location?: Omit<ResourceLocation, 'isTag'>): boolean
-}
-interface CachedVisibility {
-	rules: readonly VisibilityRule[]
-	cache: VisibilityPredicate
-}
-const byRules = new WeakMap<readonly VisibilityRule[], CachedVisibility>()
-const sharedScopes = new Map<string, CachedVisibility>()
-const MaxSharedScopes = 2048
-
-/** @returns `true` if the given URI matches the specified visibility rules. */
+/** @returns `true` if the given URI matches any of the specified visibility rules. */
 export function matchesVisibility(
 	rules: readonly VisibilityRule[],
 	uri: string,
 	location?: Omit<ResourceLocation, 'isTag'>,
 ): boolean {
-	// Fast path for non-glob rules
-	if (rules.length === 1 && rules[0].glob === undefined) {
-		const { namespace, path } = rules[0]
-		if (namespace === undefined && path === undefined) {
-			return true
+	for (const rule of rules) {
+		if (rule.uri !== undefined && rule.uri !== uri) {
+			continue
 		}
-		if (
-			!location
-			|| (namespace !== undefined
-				&& namespace !== (location.namespace ?? ResourceLocation.DefaultNamespace))
-		) {
-			return false
-		}
-		if (path === undefined) {
-			return true
-		}
-		const identifier = resourcePath(location)
-		return identifier === path || identifier.startsWith(path)
-				&& (path === '' || path.endsWith('/') || identifier[path.length] === '/')
-	}
-	return getVisibilityScope(rules).matches(uri, location)
-}
-
-function getVisibilityScope(rules: readonly VisibilityRule[]): VisibilityPredicate {
-	const existing = byRules.get(rules)
-	if (existing && validateCache(rules, existing.rules)) {
-		return existing.cache
-	}
-	const key = JSON.stringify(rules.map(rule => [rule.namespace, rule.path, rule.glob]))
-	let cached = sharedScopes.get(key)
-	if (!cached) {
-		const snapshot = rules.map(rule => ({
-			namespace: rule.namespace,
-			path: rule.path,
-			glob: rule.glob,
-		}))
-		const matchers = snapshot.map(rule => {
-			const glob = rule.glob?.length ? picomatch(rule.glob, { dot: true }) : undefined
-			const path = rule.path === undefined || rule.path === '' || rule.path.endsWith('/')
-				? rule.path
-				: rule.path + '/'
-			return (uri: string, location?: Omit<ResourceLocation, 'isTag'>): boolean => {
-				if (rule.namespace !== undefined || path !== undefined) {
-					if (
-						!location
-						|| (rule.namespace !== undefined
-							&& rule.namespace
-								!== (location.namespace ?? ResourceLocation.DefaultNamespace))
-						|| (path !== undefined && resourcePath(location) !== rule.path
-							&& !resourcePath(location).startsWith(path))
-					) {
-						return false
-					}
-				}
-				// An explicitly empty glob string matches nothing
-				return rule.glob !== undefined ? !!glob?.(uri) : true
+		const { namespace, path } = rule
+		if (namespace !== undefined || path !== undefined) {
+			if (
+				!location
+				|| (namespace !== undefined
+					&& namespace !== (location.namespace ?? ResourceLocation.DefaultNamespace))
+			) {
+				continue
 			}
-		})
-		let lastUri: string | undefined
-		let lastResult = false
-		let lastNamespace: string | undefined
-		let lastIdentifier: string | undefined
-		cached = {
-			rules: snapshot,
-			cache: {
-				matches(uri, location) {
-					if (
-						uri !== lastUri || (location
-								? location.namespace ?? ResourceLocation.DefaultNamespace
-								: undefined) !== lastNamespace
-						|| (location ? resourcePath(location) : undefined) !== lastIdentifier
-					) {
-						lastUri = uri
-						lastNamespace = location
-							? location.namespace ?? ResourceLocation.DefaultNamespace
-							: undefined
-						lastIdentifier = location ? resourcePath(location) : undefined
-						lastResult = matchers.some(match => match(uri, location))
-					}
-					return lastResult
-				},
-			},
+			if (path !== undefined && !matchesPath(resourcePath(location), path)) {
+				continue
+			}
 		}
-		if (sharedScopes.size >= MaxSharedScopes) {
-			sharedScopes.delete(sharedScopes.keys().next().value!)
+		if (rule.glob === undefined || matchesGlob(rule.glob, uri)) {
+			return true
 		}
-		sharedScopes.set(key, cached)
 	}
-	byRules.set(rules, cached)
-	return cached.cache
+	return false
 }
 
-function validateCache(
-	rules: readonly VisibilityRule[],
-	snapshot: readonly VisibilityRule[],
-): boolean {
-	if (rules.length !== snapshot.length) {
+function matchesPath(identifier: string, path: string): boolean {
+	return identifier === path || identifier.startsWith(path)
+			&& (path === '' || path.endsWith('/') || identifier[path.length] === '/')
+}
+
+const MaxCachedGlobs = 2048
+const globCaches = new Map<string, (uri: string) => boolean>()
+function matchesGlob(pattern: string, uri: string): boolean {
+	if (!pattern) {
 		return false
 	}
-	for (let i = 0; i < rules.length; i++) {
-		const rule = rules[i]
-		const previous = snapshot[i]
-		if (
-			rule.namespace !== previous.namespace || rule.path !== previous.path
-			|| rule.glob !== previous.glob
-		) {
-			return false
+	let matches = globCaches.get(pattern)
+	if (!matches) {
+		const glob = picomatch(pattern, { dot: true })
+		let lastUri: string | undefined
+		let lastResult = false
+		matches = uri => {
+			if (uri !== lastUri) {
+				lastUri = uri
+				lastResult = glob(uri)
+			}
+			return lastResult
 		}
+		if (globCaches.size >= MaxCachedGlobs) {
+			globCaches.delete(globCaches.keys().next().value!)
+		}
+		globCaches.set(pattern, matches)
 	}
-	return true
+	return matches(uri)
 }
 
 const joinedPaths = new WeakMap<readonly string[], string>()

@@ -240,41 +240,18 @@ export const resourceLocation: Completer<ResourceLocationNode> = (node, ctx) => 
 			}
 			target.push(item)
 		}
-		const symbols = category === undefined ? undefined : ctx.symbols.query({
-			doc: ctx.doc,
-			node: node as ResourceLocationNode,
-		}, category).visibleMemberViews
-		for (const key of symbols ? Object.keys(symbols) : node.options.pool ?? []) {
-			let symbol: SymbolView | undefined
-			if (symbols) {
-				symbol = symbols[key]
-				if (
-					!tag && thisKey === undefined
-					&& (symbol.declaration?.[0] ?? symbol.definition?.[0])?.uri === ctx.doc.uri
-				) {
-					thisKey = key
-				}
-				if (node.options.requireTag && !tag) {
-					if (thisKey !== undefined) {
-						break
-					}
-					continue
-				}
-				if (!shouldSuggest(symbol)) {
-					continue
-				}
-			}
+		const appendKey = (key: string, symbol?: SymbolView) => {
 			let id = key
 			if (node.options.implicitPath) {
 				const start = key.indexOf(ResourceLocation.NamespacePathSep) + 1
 				if (!key.startsWith(node.options.implicitPath, start)) {
-					continue
+					return
 				}
 				id = key.slice(0, start) + key.slice(start + node.options.implicitPath.length)
 			}
 			if (!id.startsWith(defaultPrefix)) {
 				append(items, id, symbol)
-				continue
+				return
 			}
 			if (includeDefaultNamespace) {
 				append(canonical, id, symbol)
@@ -285,6 +262,30 @@ export const resourceLocation: Completer<ResourceLocationNode> = (node, ctx) => 
 			if (includeEmptyNamespace) {
 				append(empty, id.slice(ResourceLocation.DefaultNamespace.length), symbol)
 			}
+		}
+		if (category === undefined) {
+			for (const key of node.options.pool ?? []) {
+				appendKey(key)
+			}
+		} else {
+			ctx.symbols.query({
+				doc: ctx.doc,
+				node: node as ResourceLocationNode,
+			}, category).forEachVisibleMemberView((key, symbol) => {
+				if (
+					!tag && thisKey === undefined
+					&& (symbol.declaration?.[0] ?? symbol.definition?.[0])?.uri === ctx.doc.uri
+				) {
+					thisKey = key
+				}
+				if (node.options.requireTag && !tag) {
+					return thisKey === undefined
+				}
+				if (shouldSuggest(symbol)) {
+					appendKey(key, symbol)
+				}
+				return true
+			})
 		}
 		for (const group of [canonical, short, empty]) {
 			for (const item of group) {
@@ -395,23 +396,25 @@ export const symbol: Completer<SymbolBaseNode> = (node, ctx) => {
 	const path = node.options.parentPath ?? []
 	const shouldSuggest = createSymbolFilter(ctx)
 
-	const symbols = ctx.symbols.query(
+	const items: CompletionItem[] = []
+	ctx.symbols.query(
 		{ doc: ctx.doc, node: node as SymbolBaseNode },
 		node.options.category,
 		...path,
-	).visibleMemberViews
-	return Object.entries(symbols)
-		.filter(([, view]) => shouldSuggest(view))
-		.map(([k, v]) => {
-			const item = CompletionItem.create(k, node, {
-				kind: CompletionKind.Variable,
-				documentation: v.desc,
-			})
-			if (v.deprecated) {
-				item.deprecated = true
-			}
-			return item
+	).forEachVisibleMemberView((key, view) => {
+		if (!shouldSuggest(view)) {
+			return
+		}
+		const item = CompletionItem.create(key, node, {
+			kind: CompletionKind.Variable,
+			documentation: view.desc,
 		})
+		if (view.deprecated) {
+			item.deprecated = true
+		}
+		items.push(item)
+	})
+	return items
 }
 
 export function registerCompleters(meta: MetaRegistry) {
