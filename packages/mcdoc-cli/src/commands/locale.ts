@@ -74,7 +74,7 @@ export async function localeCommand(args: Args) {
 	const service = new SymbolService(project.symbolStorage)
 	const symbols = service.getVisibleSymbols('mcdoc')
 	for (const [name, raw] of Object.entries(symbols)) {
-		const symbol = service.viewFromContext(raw, undefined)
+		const symbol = service.resolve(raw, undefined)
 		if (!symbol) {
 			continue
 		}

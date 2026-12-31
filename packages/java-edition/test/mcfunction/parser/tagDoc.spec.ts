@@ -58,7 +58,7 @@ for (const docFirst of [false, true]) {
 		bindCommand(home, remove)
 		const symbols = new core.SymbolService(project.symbolStorage)
 		const raw = homeNode.symbol!
-		const outside = symbols.viewFromContext(raw, home.uri)!
+		const outside = symbols.resolve(raw, home.uri)!
 		t.assert.equal(homeNode.options.usageType, 'implementation')
 		t.assert.equal(outside.implementation?.[0].uri, home.uri)
 		t.assert.equal(outside.implementation?.length, 1)
@@ -66,7 +66,7 @@ for (const docFirst of [false, true]) {
 		t.assert.equal(outside.declaration?.length ?? 0, 0)
 		t.assert.equal(outside.reference?.length, 1)
 		t.assert.equal(core.SymbolUtil.getDeclaredLocation(outside), outside.implementation?.[0])
-		t.assert.equal(symbols.viewFromContext(raw, inner.uri)?.implementation?.length, 1)
+		t.assert.equal(symbols.resolve(raw, inner.uri)?.implementation?.length, 1)
 		const completions = core.completer.symbol(
 			core.SymbolNode.mock(0, { category: 'tag' }),
 			core.CompleterContext.create(project, { doc: home, offset: 0 }),

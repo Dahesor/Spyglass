@@ -458,7 +458,7 @@ function setup() {
 	}
 	const raw = () => project.symbolStorage.global.objective!['coins']
 	const symbols = new core.SymbolService(project.symbolStorage)
-	const view = (uri: string) => symbols.viewFromContext(raw(), uri)
+	const view = (uri: string) => symbols.resolve(raw(), uri)
 	return { project, declaration, command, view }
 }
 
@@ -539,11 +539,11 @@ describe('doc access and command usages', () => {
 			const raw = env.project.symbolStorage.global.function!['demo:value']
 			const symbols = new core.SymbolService(env.project.symbolStorage)
 			t.assert.equal(
-				symbols.viewFromContext(raw, doc.uri)?.reference?.length,
+				symbols.resolve(raw, doc.uri)?.reference?.length,
 				1,
 			)
 			t.assert.equal(
-				symbols.viewFromContext(raw, root + 'outside.json'),
+				symbols.resolve(raw, root + 'outside.json'),
 				undefined,
 			)
 		})
@@ -701,17 +701,17 @@ describe('doc access and command usages', () => {
 			[],
 		)
 		const symbol = env.project.symbolStorage.global.function!['demo:private/doc']
-		t.assert.equal(symbols.viewFromContext(symbol, uri)?.declaration?.length, 1)
-		t.assert.equal(symbols.viewFromContext(symbol, uri)?.definition?.length, 1)
+		t.assert.equal(symbols.resolve(symbol, uri)?.declaration?.length, 1)
+		t.assert.equal(symbols.resolve(symbol, uri)?.definition?.length, 1)
 		t.assert.equal(
-			symbols.viewFromContext(symbol, root + 'outside.mcfunction'),
+			symbols.resolve(symbol, root + 'outside.mcfunction'),
 			undefined,
 		)
 		new core.SymbolService(env.project.symbolStorage).clear({
 			uri,
 			contributor: 'binder',
 		})
-		t.assert.equal(symbols.viewFromContext(symbol, uri)?.definition?.length, 1)
+		t.assert.equal(symbols.resolve(symbol, uri)?.definition?.length, 1)
 	})
 
 	it('removing internal documentation restores public command implementations', t => {
@@ -1185,7 +1185,7 @@ describe('directive controlled input', () => {
 				t.assert.equal(env.node.description, expected)
 				const raw = env.project.symbolStorage.global.function!['demo:test']
 				t.assert.equal(
-					new core.SymbolService(env.project.symbolStorage).viewFromContext(raw, root)?.desc,
+					new core.SymbolService(env.project.symbolStorage).resolve(raw, root)?.desc,
 					expected,
 				)
 				env.bind()

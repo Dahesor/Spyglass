@@ -176,7 +176,7 @@ describe('Project', () => {
 			assert.ok(viewed)
 			const symbol = viewed.node.children[0].symbol
 			assert.ok(
-				new SymbolService(project.symbolStorage).viewFromContext(symbol, uri)?.definition?.some(
+				new SymbolService(project.symbolStorage).resolve(symbol, uri)?.definition?.some(
 					l => l.uri === uri,
 				),
 			)
@@ -248,7 +248,7 @@ describe('Project', () => {
 			const uri = 'file:///dependency/data/demo/recipe/spyglass.json'
 			assert.deepEqual([...project.dependencyManager.files], [uri])
 			const recipe = project.symbolStorage.global.recipe!['demo:spyglass']
-			const view = new SymbolService(project.symbolStorage).viewFromContext(recipe, ProjectRoot)
+			const view = new SymbolService(project.symbolStorage).resolve(recipe, ProjectRoot)
 			assert.equal(view?.definition?.[0].uri, uri)
 		} finally {
 			await project.close()
@@ -518,7 +518,7 @@ describe('Project', () => {
 			assert.notEqual(current.checksum, previous.checksum)
 			const symbol = reloaded.symbolStorage.global.function!['demo:cached']
 			assert.equal(
-				new SymbolService(reloaded.symbolStorage).viewFromContext(symbol, ProjectRoot)?.desc,
+				new SymbolService(reloaded.symbolStorage).resolve(symbol, ProjectRoot)?.desc,
 				'bar',
 			)
 		} finally {
@@ -551,7 +551,7 @@ describe('Project', () => {
 			})
 		}])
 		const description = () =>
-			new SymbolService(project.symbolStorage).viewFromContext(
+			new SymbolService(project.symbolStorage).resolve(
 				project.symbolStorage.global['test']!['value.spyglasstest'],
 				ProjectRoot,
 			)?.desc
@@ -734,29 +734,29 @@ describe('Project', () => {
 			const service = new SymbolService(project.symbolStorage)
 			const symbols = project.symbolStorage.global.function!
 			assert.equal(
-				service.viewFromContext(symbols['demo:public'], ProjectRoot)?.desc,
+				service.resolve(symbols['demo:public'], ProjectRoot)?.desc,
 				'public base',
 			)
 			assert.equal(
-				service.viewFromContext(symbols['demo:public'], ProjectRoot)?.definition?.length,
+				service.resolve(symbols['demo:public'], ProjectRoot)?.definition?.length,
 				1,
 			)
 			assert.equal(symbols['demo:internal'], undefined)
 			assert.equal(symbols['demo:private'], undefined)
 			assert.equal(
-				service.viewFromContext(symbols['demo:shared'], ProjectRoot)?.desc,
+				service.resolve(symbols['demo:shared'], ProjectRoot)?.desc,
 				'internal base',
 			)
 			for (const name of ['namespace_internal', 'namespace_restricted']) {
 				const symbol = symbols[`demo:${name}`]
-				const view = service.viewFromContext(
+				const view = service.resolve(
 					symbol,
 					`${ProjectRoot}data/demo/function/use.spyglasstest`,
 				)
 				assert.equal(view?.desc, 'namespace documentation')
 				assert.equal(view?.definition?.length, 1)
 				assert.equal(
-					service.viewFromContext(
+					service.resolve(
 						symbol,
 						`${ProjectRoot}data/other/function/use.spyglasstest`,
 					),
@@ -768,7 +768,7 @@ describe('Project', () => {
 			assertExports(project)
 			assert.deepEqual(dependencyReads, [false])
 			assert.equal(
-				SymbolUtil.isDeclared(new SymbolService(project.symbolStorage).viewFromContext(
+				SymbolUtil.isDeclared(new SymbolService(project.symbolStorage).resolve(
 					project.symbolStorage.global.function!['demo:external'],
 					ProjectRoot,
 				)),
@@ -829,7 +829,7 @@ describe('Project', () => {
 					})
 				const raw = reloaded.symbolStorage.global.function!['demo:public']
 				assert.equal(
-					service.viewFromContext(raw, `${ProjectRoot}outside.mcfunction`)?.desc,
+					service.resolve(raw, `${ProjectRoot}outside.mcfunction`)?.desc,
 					'public base',
 				)
 				reloaded.config = ConfigService.merge(reloaded.config, {
@@ -842,11 +842,11 @@ describe('Project', () => {
 				const restored = new SymbolService(reloaded.symbolStorage)
 				const remaining = reloaded.symbolStorage.global.function!['demo:public']
 				assert.equal(
-					restored.viewFromContext(remaining, `${ProjectRoot}outside.mcfunction`),
+					restored.resolve(remaining, `${ProjectRoot}outside.mcfunction`),
 					undefined,
 				)
 				assert.equal(
-					restored.viewFromContext(remaining, `${ProjectRoot}private/use.mcfunction`)?.desc,
+					restored.resolve(remaining, `${ProjectRoot}private/use.mcfunction`)?.desc,
 					'local private',
 				)
 			} finally {

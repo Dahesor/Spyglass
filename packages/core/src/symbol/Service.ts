@@ -368,6 +368,7 @@ export class SymbolService {
 		return ans
 	}
 
+	/** @returns A {@link SymbolView} representing the resolved symbol from the given URI, or `undefined` if it cannot be resolved or is not visible. */
 	resolve(raw: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
 		if (!raw) {
 			return undefined
@@ -381,10 +382,7 @@ export class SymbolService {
 		return getSymbolResolution(symbol, this.storage.resolveResourceLocation).selectView(uri)
 	}
 
-	viewFromContext(symbol: Symbol | undefined, uri: string | undefined): SymbolView | undefined {
-		return this.resolve(symbol, uri)
-	}
-
+	/** @returns Whether the symbol is visible from the given URI. */
 	isVisible(raw: Symbol, uri: string | undefined): boolean {
 		if (raw.isLocal) {
 			return true

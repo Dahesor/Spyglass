@@ -145,7 +145,7 @@ function getMacroType(node: core.ResourceLocationNode, ctx: core.CheckerContext)
 		return undefined
 	}
 	const symbol = ctx.symbols.resolveAlias(node.symbol, ctx.doc.uri)
-	const data = ctx.symbols.viewFromContext(symbol, ctx.doc.uri)?.data
+	const data = ctx.symbols.resolve(symbol, ctx.doc.uri)?.data
 	return mcdoc.binder.TypeDefSymbolData.is(data) ? data.typeDef : undefined
 }
 

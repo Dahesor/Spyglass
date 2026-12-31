@@ -250,7 +250,7 @@ describe('symbol usage ownership', () => {
 		service.storage.importDependency(snapshot)
 		const raw = service.storage.lookup('function', ['demo:x']).symbol!
 		t.assert.equal(service.hasNoAccessToFileSymbol(raw, outside), true)
-		t.assert.equal(service.viewFromContext(raw, definition)?.reference?.length ?? 0, 0)
+		t.assert.equal(service.resolve(raw, definition)?.reference?.length ?? 0, 0)
 		t.assert.equal(service.storage.getPaths(outside).size, 1)
 	})
 
@@ -273,15 +273,15 @@ describe('symbol usage ownership', () => {
 		service.storage.removeDependencySymbols('first')
 		t.assert.equal(service.storage.lookup('function', ['demo:x']).symbol, raw)
 		t.assert.equal(service.storage.getPaths(consumer).size, 1)
-		t.assert.equal(service.viewFromContext(raw, consumer)?.desc, undefined)
+		t.assert.equal(service.resolve(raw, consumer)?.desc, undefined)
 		service.storage.importDependency(source.storage.exportDependency('second'))
-		const view = service.viewFromContext(raw, consumer)
+		const view = service.resolve(raw, consumer)
 		t.assert.equal(view?.definition?.[0].uri, definition)
 		t.assert.equal(view?.reference?.length, 1)
 		t.assert.equal(view?.reference?.[0].uri, consumer)
 		service.storage.removeDependencySymbols('second')
-		t.assert.equal(service.viewFromContext(raw, consumer)?.definition, undefined)
-		t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.[0], view?.reference?.[0])
+		t.assert.equal(service.resolve(raw, consumer)?.definition, undefined)
+		t.assert.equal(service.resolve(raw, consumer)?.reference?.[0], view?.reference?.[0])
 	})
 
 	it('moves references between visible scopes without duplicating their index entries', t => {
@@ -298,14 +298,14 @@ describe('symbol usage ownership', () => {
 			},
 			usage: { type: 'declaration' },
 		})
-		t.assert.deepEqual(service.viewFromContext(raw, consumer)?.reference?.map(l => l.uri), [
+		t.assert.deepEqual(service.resolve(raw, consumer)?.reference?.map(l => l.uri), [
 			consumer,
 		])
-		t.assert.deepEqual(service.viewFromContext(raw, outside)?.reference?.map(l => l.uri), [
+		t.assert.deepEqual(service.resolve(raw, outside)?.reference?.map(l => l.uri), [
 			outside,
 		])
 		service.clear({ uri: doc })
-		t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.length, 2)
+		t.assert.equal(service.resolve(raw, consumer)?.reference?.length, 2)
 		service.clear({ uri: consumer })
 		t.assert.equal(service.storage.getPaths(consumer).size, 0)
 		t.assert.equal(service.storage.getPaths(outside).size, 1)
@@ -333,7 +333,7 @@ describe('symbol usage ownership', () => {
 			const raw = reference(service).symbol!
 			for (let i = 0; i < 2; i++) {
 				service.storage.importDependency(snapshot)
-				const view = service.viewFromContext(raw, consumer)
+				const view = service.resolve(raw, consumer)
 				t.assert.equal(view?.desc, 'Original')
 				t.assert.equal(view?.definition?.length, 1)
 				t.assert.equal(view?.reference?.length, 2)
@@ -344,21 +344,21 @@ describe('symbol usage ownership', () => {
 				usage: { type: 'definition' },
 			})
 			service.storage.importDependency(updated.storage.exportDependency('dep'))
-			t.assert.equal(service.viewFromContext(raw, consumer)?.desc, undefined)
-			t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.length, 1)
+			t.assert.equal(service.resolve(raw, consumer)?.desc, undefined)
+			t.assert.equal(service.resolve(raw, consumer)?.reference?.length, 1)
 			service.storage.removeDependencySymbols('dep')
 			t.assert.equal(JSON.stringify(snapshot), before)
 			t.assert.equal(service.storage.lookup('function', ['demo:x']).symbol, raw)
 			t.assert.equal(service.storage.getPaths(definition).size, 0)
 			t.assert.equal(service.storage.getPaths(consumer).size, 1)
-			t.assert.deepEqual(service.viewFromContext(raw, consumer)?.reference?.map(r => r.uri), [
+			t.assert.deepEqual(service.resolve(raw, consumer)?.reference?.map(r => r.uri), [
 				consumer,
 			])
 			service.storage.importDependency(snapshot)
-			t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.length, 2)
+			t.assert.equal(service.resolve(raw, consumer)?.reference?.length, 2)
 			service.clear({ uri: consumer })
 			t.assert.equal(service.storage.getPaths(consumer).size, 0)
-			t.assert.equal(service.viewFromContext(raw, consumer)?.definition?.length, 1)
+			t.assert.equal(service.resolve(raw, consumer)?.definition?.length, 1)
 		})
 	}
 })

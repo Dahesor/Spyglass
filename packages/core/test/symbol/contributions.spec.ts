@@ -100,34 +100,34 @@ describe('symbol contributions and visibility', () => {
 			const service = new SymbolService(new SymbolStorage())
 			add(service, 'first', scope, 1)
 			const symbol = add(service, 'second', scope, 7)
-			t.assert.equal(service.viewFromContext(symbol, uri)?.declaration?.length, 2)
-			t.assert.equal(service.viewFromContext(symbol, uri)?.desc, 'second')
-			const second = service.viewFromContext(symbol, uri)?.declaration?.[1]
+			t.assert.equal(service.resolve(symbol, uri)?.declaration?.length, 2)
+			t.assert.equal(service.resolve(symbol, uri)?.desc, 'second')
+			const second = service.resolve(symbol, uri)?.declaration?.[1]
 			service.clear({
 				predicate: ({ location }) => location === second,
 			})
-			t.assert.equal(service.viewFromContext(symbol, uri)?.desc, 'first')
-			t.assert.equal(service.viewFromContext(symbol, uri)?.declaration?.length, 1)
+			t.assert.equal(service.resolve(symbol, uri)?.desc, 'first')
+			t.assert.equal(service.resolve(symbol, uri)?.declaration?.length, 1)
 		})
 	}
 	it('prefers Internal over Public regardless of their override levels', t => {
 		const service = new SymbolService(new SymbolStorage())
 		add(service, 'public', Scope.Public, 100)
 		const symbol = add(service, 'internal', Scope.Internal, -1)
-		t.assert.equal(service.viewFromContext(symbol, outside)?.desc, 'internal')
-		const internal = service.viewFromContext(symbol, outside)?.declaration?.[0]
+		t.assert.equal(service.resolve(symbol, outside)?.desc, 'internal')
+		const internal = service.resolve(symbol, outside)?.declaration?.[0]
 		service.clear({
 			predicate: ({ location }) => location === internal,
 		})
-		t.assert.equal(service.viewFromContext(symbol, outside)?.desc, 'public')
+		t.assert.equal(service.resolve(symbol, outside)?.desc, 'public')
 	})
 	it('prefers scope before override level, and keeps the first equal scoped priority', t => {
 		const service = new SymbolService(new SymbolStorage())
 		add(service, 'namespace', Scope.Protected, 100)
 		add(service, 'private', Scope.Private, 1)
 		const symbol = add(service, 'tie', Scope.Private, 1)
-		t.assert.equal(service.viewFromContext(symbol, uri)?.desc, 'private')
-		t.assert.equal(service.viewFromContext(symbol, outside), undefined)
+		t.assert.equal(service.resolve(symbol, uri)?.desc, 'private')
+		t.assert.equal(service.resolve(symbol, outside), undefined)
 	})
 	it('keeps private symbols hidden after an out-of-scope reference', t => {
 		const service = new SymbolService(new SymbolStorage())
@@ -135,7 +135,7 @@ describe('symbol contributions and visibility', () => {
 		service.query(outside, 'tag', 'test').enter({
 			usage: { type: 'reference' },
 		})
-		t.assert.equal(service.viewFromContext(symbol, outside), undefined)
+		t.assert.equal(service.resolve(symbol, outside), undefined)
 	})
 	it('defers contribution creation and chained updates until delayed edits commit', t => {
 		const service = new SymbolService(new SymbolStorage())
@@ -155,7 +155,7 @@ describe('symbol contributions and visibility', () => {
 		t.assert.equal(service.storage.global.tag, undefined)
 		delayed.applyDelayedEdits()
 		t.assert.equal(
-			service.viewFromContext(service.storage.global.tag!['test'], uri)?.desc,
+			service.resolve(service.storage.global.tag!['test'], uri)?.desc,
 			'updated',
 		)
 		t.assert.equal(
@@ -175,7 +175,7 @@ describe('symbol contributions and visibility', () => {
 			contribution: { identifier: 'first', desc: 'abandoned' },
 			usage: { type: 'reference' },
 		})
-		t.assert.equal(service.viewFromContext(symbol, uri)?.desc, 'first')
+		t.assert.equal(service.resolve(symbol, uri)?.desc, 'first')
 		t.assert.equal(service.query(uri, 'tag', 'test').symbolView?.reference?.length ?? 0, 0)
 	})
 })

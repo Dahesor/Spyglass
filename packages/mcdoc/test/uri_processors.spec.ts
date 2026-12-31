@@ -22,9 +22,9 @@ describe('mcdoc uriBinder()', () => {
 		})
 		const symbol = project.symbolStorage.global.mcdoc!['::example']
 		t.assert.equal(ctx.symbols.resolve(symbol, uri)?.subcategory, 'module')
-		t.assert.equal(ctx.symbols.viewFromContext(symbol, uri)?.definition?.[0].uri, uri)
+		t.assert.equal(ctx.symbols.resolve(symbol, uri)?.definition?.[0].uri, uri)
 		ctx.symbols.clear({ uri: docUri })
-		t.assert.equal(ctx.symbols.viewFromContext(symbol, uri)?.definition?.[0].uri, uri)
+		t.assert.equal(ctx.symbols.resolve(symbol, uri)?.definition?.[0].uri, uri)
 	})
 	const suites: { uris: string[] }[] = [
 		{

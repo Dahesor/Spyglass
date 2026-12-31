@@ -20,7 +20,7 @@ describe('GlobalSymbol', () => {
 		})
 		const symbol = node.locals!.function!['demo:test']
 		t.assert.deepEqual(symbol.contributions[0].data, { target: 'demo:target' })
-		t.assert.equal(util.viewFromContext(symbol, doc.uri)?.reference?.length, 1)
+		t.assert.equal(util.resolve(symbol, doc.uri)?.reference?.length, 1)
 		t.assert.equal(util.storage.global.function, undefined)
 	})
 })

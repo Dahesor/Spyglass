@@ -188,7 +188,7 @@ export class Service {
 			const symbolService = new SymbolService(this.project.symbolStorage)
 			let node = AstNode.findDeepestChild({ node: file, needle: offset })
 			while (node) {
-				const symbol = symbolService.viewFromContext(
+				const symbol = symbolService.resolve(
 					symbolService.resolveAlias(node.symbol, doc.uri),
 					doc.uri,
 				)
@@ -296,7 +296,7 @@ export class Service {
 			let node = AstNode.findDeepestChild({ node: file, needle: offset })
 			while (node) {
 				const raw = symbolService.resolveAlias(node.symbol, doc.uri)
-				const symbol = symbolService.viewFromContext(
+				const symbol = symbolService.resolve(
 					raw,
 					doc.uri,
 				)

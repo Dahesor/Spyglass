@@ -38,7 +38,7 @@ function setup(category = 'function', ext = '.mcfunction', delayed = false) {
 			() => uriBinder([fileUri], core.UriBinderContext.create(project, symbols)),
 		)
 	const raw = () => project.symbolStorage.global[category]!['demo:example']
-	const view = (uri: string) => symbols.viewFromContext(raw(), uri)
+	const view = (uri: string) => symbols.resolve(raw(), uri)
 	return {
 		project,
 		get symbols() {

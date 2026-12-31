@@ -223,7 +223,7 @@ describe('LocalSymbol', () => {
 		query.member('x', q => q.enter({ contribution: {}, usage: { type: 'definition' } }))
 		t.assert.equal(util.query('file:///outside', 'test', 'private', 'x').symbol, undefined)
 		t.assert.equal(
-			util.viewFromContext(query.symbol!.members!['x'], 'file:///outside'),
+			util.resolve(query.symbol!.members!['x'], 'file:///outside'),
 			undefined,
 		)
 	})

@@ -123,7 +123,7 @@ describe('dependency symbol exports', () => {
 		branch.applyDelayedEdits()
 		branch.applyDelayedEdits()
 		const symbol = symbols.storage.lookup('function', ['shared']).symbol!
-		t.assert.equal(symbols.viewFromContext(symbol, outside)?.definition?.length, 1)
+		t.assert.equal(symbols.resolve(symbol, outside)?.definition?.length, 1)
 		symbols.storage.removeDependencySymbols('second')
 		t.assert.equal(symbols.storage.lookup('function', ['shared']).symbol, undefined)
 	})
@@ -136,9 +136,9 @@ describe('dependency symbol exports', () => {
 		symbols.storage.importDependency(source.storage.exportDependency('package'))
 		declarePrivate(symbols)
 		const raw = symbols.storage.global.function!['shared']
-		t.assert.equal(symbols.viewFromContext(raw, inside)?.implementation, undefined)
+		t.assert.equal(symbols.resolve(raw, inside)?.implementation, undefined)
 		t.assert.equal(
-			symbols.viewFromContext(raw, outside)?.implementation?.[0].uri,
+			symbols.resolve(raw, outside)?.implementation?.[0].uri,
 			'file:///dependency/command.mcfunction',
 		)
 	})
@@ -154,19 +154,19 @@ describe('dependency symbol exports', () => {
 				symbols.storage.importDependency(exported)
 			}
 			const raw = symbols.storage.global.function!['shared']
-			t.assert.equal(symbols.viewFromContext(raw, inside)?.desc, 'local private')
-			t.assert.equal(symbols.viewFromContext(raw, inside)?.implementation, undefined)
+			t.assert.equal(symbols.resolve(raw, inside)?.desc, 'local private')
+			t.assert.equal(symbols.resolve(raw, inside)?.implementation, undefined)
 			t.assert.equal(
-				symbols.viewFromContext(raw, outside)?.definition?.[0].uri,
+				symbols.resolve(raw, outside)?.definition?.[0].uri,
 				'file:///dependency/shared.mcfunction',
 			)
 			symbols.storage.removeDependencySymbols('package')
-			t.assert.equal(symbols.viewFromContext(raw, inside)?.desc, 'local private')
-			t.assert.equal(symbols.viewFromContext(raw, outside), undefined)
+			t.assert.equal(symbols.resolve(raw, inside)?.desc, 'local private')
+			t.assert.equal(symbols.resolve(raw, outside), undefined)
 			symbols.storage.importDependency(exported)
 			symbols.clear({ uri: 'file:///project/private/doc.mcfunction' })
 			t.assert.equal(
-				symbols.viewFromContext(raw, inside)?.definition?.[0].uri,
+				symbols.resolve(raw, inside)?.definition?.[0].uri,
 				'file:///dependency/shared.mcfunction',
 			)
 		})
@@ -177,9 +177,9 @@ describe('dependency symbol exports', () => {
 		symbols.storage.importDependency(source.exportDependency('first'))
 		symbols.storage.importDependency(source.exportDependency('second'))
 		const raw = symbols.storage.global.function!['shared']
-		t.assert.equal(symbols.viewFromContext(raw, outside)?.definition?.length, 2)
+		t.assert.equal(symbols.resolve(raw, outside)?.definition?.length, 2)
 		symbols.storage.removeDependencySymbols('first')
-		t.assert.equal(symbols.viewFromContext(raw, outside)?.definition?.length, 1)
+		t.assert.equal(symbols.resolve(raw, outside)?.definition?.length, 1)
 		symbols.storage.removeDependencySymbols('second')
 		t.assert.equal(symbols.storage.global.function!['shared'], undefined)
 	})
@@ -227,14 +227,14 @@ describe('dependency symbol exports', () => {
 		t.assert.deepEqual(Object.keys(exported.symbols['function']), ['public', 'namespace'])
 		const symbol = symbols.storage.global.function!['namespace']
 		t.assert.notEqual(
-			symbols.viewFromContext(
+			symbols.resolve(
 				symbol,
 				'file:///consumer/data/demo/function/use',
 			),
 			undefined,
 		)
 		t.assert.equal(
-			symbols.viewFromContext(
+			symbols.resolve(
 				symbol,
 				'file:///consumer/data/other/function/use',
 			),
@@ -256,10 +256,10 @@ describe('dependency symbol exports', () => {
 		symbols.storage.importDependency(exported)
 		symbols.storage.importDependency(exported)
 		const raw = symbols.storage.global.function!['shared']
-		t.assert.equal(symbols.viewFromContext(raw, outside)?.desc, 'local')
-		t.assert.equal(symbols.viewFromContext(raw, outside)?.data, 'local data')
+		t.assert.equal(symbols.resolve(raw, outside)?.desc, 'local')
+		t.assert.equal(symbols.resolve(raw, outside)?.data, 'local data')
 		symbols.storage.removeDependencySymbols('package')
-		t.assert.equal(symbols.viewFromContext(raw, outside)?.desc, 'local')
+		t.assert.equal(symbols.resolve(raw, outside)?.desc, 'local')
 	})
 	it('removes metadata-only imports and preserves the remaining package', t => {
 		const source = new SymbolService(new SymbolStorage())

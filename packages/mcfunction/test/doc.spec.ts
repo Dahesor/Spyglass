@@ -43,7 +43,7 @@ function setup() {
 	initialize(project)
 	const raw = () => project.symbolStorage.global.objective!['coins']
 	const symbols = new core.SymbolService(project.symbolStorage)
-	const view = (uri: string) => symbols.viewFromContext(raw(), uri)
+	const view = (uri: string) => symbols.resolve(raw(), uri)
 	return { project, view }
 }
 
@@ -60,7 +60,7 @@ describe('doc access and command usages', () => {
 		await env.project.meta.getBinder(node.type)(node, ctx)
 		t.assert.deepEqual(ctx.err.errors, [])
 		t.assert.equal(
-			ctx.symbols.viewFromContext(node.locals?.objective?.['coins'], doc.uri)?.desc,
+			ctx.symbols.resolve(node.locals?.objective?.['coins'], doc.uri)?.desc,
 			' Local',
 		)
 		t.assert.equal(env.view(root)?.desc, ' Public')
