@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test'
 import {
 	Range,
-	SymbolImport,
 	SymbolService,
 	SymbolStorage,
 	SymbolTable,
@@ -37,7 +36,7 @@ describe('contextual symbol resolution', () => {
 		t.assert.equal(query.symbolView?.subcategory, 'third')
 
 		const consumer = new SymbolService(new SymbolStorage())
-		SymbolImport.mergeDependencySymbols(consumer, service.storage.getDependencyExports('dep'))
+		consumer.storage.importDependency(service.storage.exportDependency('dep'))
 		t.assert.equal(consumer.query(file, 'test', 'item').symbolView?.subcategory, 'third')
 		service.clear({ uri: doc })
 		t.assert.equal(query.symbolView?.subcategory, 'third')
@@ -56,7 +55,7 @@ describe('contextual symbol resolution', () => {
 			),
 		)
 		const consumer = new SymbolService(new SymbolStorage())
-		SymbolImport.mergeDependencySymbols(consumer, restored.storage.getDependencyExports('dep'))
+		consumer.storage.importDependency(restored.storage.exportDependency('dep'))
 		for (const service of [source, restored, consumer]) {
 			const view = service.query(file, 'objective', 'coins').symbolView!
 			const location = view.declaration![0]
@@ -68,7 +67,7 @@ describe('contextual symbol resolution', () => {
 		}
 		restored.clear({ uri: doc })
 		t.assert.equal(restored.query(file, 'objective', 'coins').symbolView, undefined)
-		SymbolImport.removeDependencySymbols(consumer, 'dep')
+		consumer.storage.removeDependencySymbols('dep')
 		t.assert.equal(consumer.query(file, 'objective', 'coins').symbolView, undefined)
 		t.assert.equal(source.query(file, 'objective', 'coins').symbolView?.desc, 'protected')
 	})
@@ -99,7 +98,7 @@ describe('contextual symbol resolution', () => {
 		t.assert.equal(query(other).symbolView, undefined)
 
 		const consumer = new SymbolService(new SymbolStorage(undefined, mockResourceLocation))
-		SymbolImport.mergeDependencySymbols(consumer, service.storage.getDependencyExports('dep'))
+		consumer.storage.importDependency(service.storage.exportDependency('dep'))
 		const view = consumer.query(file, 'function', 'demo:run').symbolView!
 		t.assert.equal(view.definition?.length, 1)
 		t.assert.deepEqual(view.reference?.map(l => l.uri), [file])
@@ -168,10 +167,11 @@ describe('contextual symbol resolution', () => {
 			access: [{ visibility: Visibility.Protected, visibleWithin: [{ namespace: 'demo' }] }],
 		})
 		source.query(other, 'function', 'demo:run').enter({ usage: {} })
-		const imported = source.storage.getDependencyExports('dep')
+		const imported = new SymbolStorage()
+		imported.importDependency(source.storage.exportDependency('dep'))
 		const service = new SymbolService(
 			new SymbolStorage(
-				SymbolTable.deserialize(SymbolTable.serialize(imported)),
+				SymbolTable.deserialize(SymbolTable.serialize(imported.global)),
 				mockResourceLocation,
 			),
 		)

@@ -2,7 +2,6 @@ import { describe, it } from 'node:test'
 import {
 	type GlobalSymbolTable,
 	type SymbolContributionInput,
-	SymbolImport,
 	SymbolService,
 	SymbolSourceType as Provider,
 	SymbolStorage,
@@ -97,13 +96,10 @@ describe('symbol usage ownership', () => {
 
 		const dependency = create()
 		define(dependency)
-		SymbolImport.mergeDependencySymbols(
-			restored,
-			dependency.storage.getDependencyExports('dep'),
-		)
+		restored.storage.importDependency(dependency.storage.exportDependency('dep'))
 		const child = restored.query(consumer, 'function', 'demo:x', 'child')
 		t.assert.deepEqual(child.symbolView?.reference?.map(l => l.uri), [consumer])
-		SymbolImport.removeDependencySymbols(restored, 'dep')
+		restored.storage.removeDependencySymbols('dep')
 		t.assert.deepEqual(Object.keys(parent.visibleMembers), [])
 		t.assert.equal(restored.storage.getPaths(consumer).size, 1)
 		restored.clear({ uri: consumer })
@@ -175,10 +171,7 @@ describe('symbol usage ownership', () => {
 		})
 		const dependency = create()
 		define(dependency)
-		SymbolImport.mergeDependencySymbols(
-			service,
-			dependency.storage.getDependencyExports('dep'),
-		)
+		service.storage.importDependency(dependency.storage.exportDependency('dep'))
 		const symbol = service.storage.lookup('function', ['demo:x']).symbol!
 		t.assert.equal(symbol.contributions[0].source, Provider.Regular)
 		t.assert.equal(query.symbolView?.desc, undefined)
@@ -242,8 +235,8 @@ describe('symbol usage ownership', () => {
 	it('does not export a reference or expose an inaccessible file through it', t => {
 		const source = create()
 		reference(source, outside)
-		const table = source.storage.getDependencyExports('dep')
-		t.assert.equal(table.function?.['demo:x'], undefined)
+		const snapshot = source.storage.exportDependency('dep')
+		t.assert.equal(snapshot.symbols['function']?.['demo:x'], undefined)
 		const service = create()
 		reference(service, outside)
 		service.query(definition, 'function', 'demo:x').enter({
@@ -254,7 +247,7 @@ describe('symbol usage ownership', () => {
 			},
 			usage: { type: 'definition', fromFile: true },
 		})
-		SymbolImport.mergeDependencySymbols(service, table)
+		service.storage.importDependency(snapshot)
 		const raw = service.storage.lookup('function', ['demo:x']).symbol!
 		t.assert.equal(service.hasNoAccessToFileSymbol(raw, outside), true)
 		t.assert.equal(service.viewFromContext(raw, definition)?.reference?.length ?? 0, 0)
@@ -275,24 +268,18 @@ describe('symbol usage ownership', () => {
 		const source = create()
 		define(source)
 		const service = create()
-		SymbolImport.mergeDependencySymbols(
-			service,
-			source.storage.getDependencyExports('first'),
-		)
+		service.storage.importDependency(source.storage.exportDependency('first'))
 		const raw = reference(service).symbol!
-		SymbolImport.removeDependencySymbols(service, 'first')
+		service.storage.removeDependencySymbols('first')
 		t.assert.equal(service.storage.lookup('function', ['demo:x']).symbol, raw)
 		t.assert.equal(service.storage.getPaths(consumer).size, 1)
 		t.assert.equal(service.viewFromContext(raw, consumer)?.desc, undefined)
-		SymbolImport.mergeDependencySymbols(
-			service,
-			source.storage.getDependencyExports('second'),
-		)
+		service.storage.importDependency(source.storage.exportDependency('second'))
 		const view = service.viewFromContext(raw, consumer)
 		t.assert.equal(view?.definition?.[0].uri, definition)
 		t.assert.equal(view?.reference?.length, 1)
 		t.assert.equal(view?.reference?.[0].uri, consumer)
-		SymbolImport.removeDependencySymbols(service, 'second')
+		service.storage.removeDependencySymbols('second')
 		t.assert.equal(service.viewFromContext(raw, consumer)?.definition, undefined)
 		t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.[0], view?.reference?.[0])
 	})
@@ -340,12 +327,12 @@ describe('symbol usage ownership', () => {
 				usage: { type: 'definition' },
 			})
 			reference(source, definition)
-			const table = source.storage.getDependencyExports('dep')
-			const before = SymbolTable.serialize(table)
+			const snapshot = source.storage.exportDependency('dep')
+			const before = JSON.stringify(snapshot)
 			const service = create()
 			const raw = reference(service).symbol!
 			for (let i = 0; i < 2; i++) {
-				SymbolImport.mergeDependencySymbols(service, table)
+				service.storage.importDependency(snapshot)
 				const view = service.viewFromContext(raw, consumer)
 				t.assert.equal(view?.desc, 'Original')
 				t.assert.equal(view?.definition?.length, 1)
@@ -356,21 +343,18 @@ describe('symbol usage ownership', () => {
 				contribution: { ...metadata, identifier: 'source' },
 				usage: { type: 'definition' },
 			})
-			SymbolImport.mergeDependencySymbols(
-				service,
-				updated.storage.getDependencyExports('dep'),
-			)
+			service.storage.importDependency(updated.storage.exportDependency('dep'))
 			t.assert.equal(service.viewFromContext(raw, consumer)?.desc, undefined)
 			t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.length, 1)
-			SymbolImport.removeDependencySymbols(service, 'dep')
-			t.assert.equal(SymbolTable.serialize(table), before)
+			service.storage.removeDependencySymbols('dep')
+			t.assert.equal(JSON.stringify(snapshot), before)
 			t.assert.equal(service.storage.lookup('function', ['demo:x']).symbol, raw)
 			t.assert.equal(service.storage.getPaths(definition).size, 0)
 			t.assert.equal(service.storage.getPaths(consumer).size, 1)
 			t.assert.deepEqual(service.viewFromContext(raw, consumer)?.reference?.map(r => r.uri), [
 				consumer,
 			])
-			SymbolImport.mergeDependencySymbols(service, table)
+			service.storage.importDependency(snapshot)
 			t.assert.equal(service.viewFromContext(raw, consumer)?.reference?.length, 2)
 			service.clear({ uri: consumer })
 			t.assert.equal(service.storage.getPaths(consumer).size, 0)

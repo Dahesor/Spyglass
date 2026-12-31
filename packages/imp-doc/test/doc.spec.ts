@@ -594,9 +594,11 @@ describe('doc access and command usages', () => {
 	it('exports protected declarations while restricting consumers to the declaring namespace', t => {
 		const env = setup()
 		t.assert.deepEqual(env.declaration(root + 'doc.mcfunction', '@protected').errors, [])
-		const exported = env.project.symbolStorage.getDependencyExports('dependency')
-		const symbol = exported.objective!['coins']
-		const service = new core.SymbolService(new core.SymbolStorage(exported, mockResourceLocation))
+		const exported = env.project.symbolStorage.exportDependency('dependency')
+		const storage = new core.SymbolStorage(undefined, mockResourceLocation)
+		storage.importDependency(exported)
+		const symbol = storage.global.objective!['coins']
+		const service = new core.SymbolService(storage)
 		t.assert.notEqual(
 			service.resolve(
 				symbol,

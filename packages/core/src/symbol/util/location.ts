@@ -85,6 +85,15 @@ export function getInternalMetadata(location: SymbolLocation): InternalUsageMeta
 
 type StoredSymbolLocation = SymbolLocation & Partial<InternalUsageMetadata>
 
+export function importLocation(stored: StoredSymbolLocation): SymbolLocation {
+	const { importedFrom, importedTargets, ...location } = stored
+	if (importedFrom === undefined) {
+		throw new TypeError('Expected an exported dependency location.')
+	}
+	setInternalMetadata(location, { importedFrom, importedTargets })
+	return location
+}
+
 export function storeLocation(
 	location: SymbolLocation,
 	metadata: InternalUsageMetadata,

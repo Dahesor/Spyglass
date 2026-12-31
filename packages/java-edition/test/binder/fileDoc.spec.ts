@@ -108,24 +108,6 @@ describe('file-origin definitions and doc declarations', () => {
 			})
 		}
 	}
-	it('restores one file definition after multiple private docs are removed following cache reload', t => {
-		const env = setup()
-		env.bindFile()
-		env.declare()
-		env.declare(secondDoc)
-		t.assert.equal(env.view(privateDoc)?.definition?.length, 1)
-		t.assert.equal(env.view(secondDoc)?.definition?.length, 1)
-		env.reload(core.SymbolTable.deserialize(
-			core.SymbolTable.serialize(env.project.symbolStorage.global),
-		))
-		env.project.symbolStorage.rebuildIndex()
-		env.symbols.clear({ uri: privateDoc, contributor: 'binder' })
-		t.assert.equal(env.view(privateDoc), undefined)
-		t.assert.equal(env.view(secondDoc)?.definition?.length, 1)
-		env.symbols.clear({ uri: secondDoc, contributor: 'binder' })
-		t.assert.equal(env.view(outside)?.definition?.length, 1)
-		t.assert.equal(env.view(outside)?.definition?.[0].uri, env.fileUri)
-	})
 	for (const ext of ['.mcfunction', '.nbt']) {
 		it(`keeps unmarked URI binder definitions separate from file definitions (${ext})`, t => {
 			const category = ext === '.nbt' ? 'structure' : 'function'
@@ -210,64 +192,6 @@ describe('file-origin definitions and doc declarations', () => {
 		env.declare()
 		t.assert.deepEqual(env.declare(env.fileUri, '@private', true), [])
 		t.assert.equal(env.view(env.fileUri)?.definition?.[0].uri, env.fileUri)
-	})
-	it('keeps local headers private and restores their file definition after a cache reload', async t => {
-		const env = setup()
-		core.binder.registerBinders(env.project.meta)
-		const parser = core.file(mcf.entry({ type: 'root', children: {} }, () => () => core.Failure))
-		const bind = async (text: string, restoreFromUriBinder = true) => {
-			const doc = TextDocument.create(env.fileUri, 'mcfunction', 0, text)
-			const node = parser(new core.Source(text), core.ParserContext.create(env.project, { doc }))
-			if (restoreFromUriBinder) {
-				env.bindFile()
-			}
-			env.symbols.clear({ uri: env.fileUri, contributor: 'binder' })
-			const ctx = core.BinderContext.create(env.project, { doc })
-			await ctx.symbols.contributeAsAsync('binder', async () => {
-				await env.project.meta.getBinder(node.type)(core.StateProxy.create(node), ctx)
-			})
-			if (!text) {
-				const definitions = env.view(outside)?.definition
-				t.assert.equal(definitions?.length, 1)
-				t.assert.equal(definitions?.[0].contributor, 'uri_binder')
-				t.assert.equal(definitions?.[0].fromFile, true)
-			}
-			t.assert.deepEqual(ctx.err.errors, [])
-			return node
-		}
-		const header = '#> @local function demo:example Local function'
-		await bind(header)
-		const rebound = await bind(header)
-		t.assert.equal(
-			env.symbols.viewFromContext(rebound.locals?.function?.['demo:example'], env.fileUri)
-				?.declaration?.length,
-			1,
-		)
-		t.assert.equal(
-			env.symbols.getVisibleSymbols('function', outside)['demo:example'],
-			undefined,
-		)
-		const cached = core.SymbolTable.serialize(env.project.symbolStorage.global)
-		env.reload(core.SymbolTable.deserialize(cached))
-		env.project.symbolStorage.rebuildIndex()
-		mcf.initialize(env.project)
-		const node = await bind(header)
-		t.assert.equal(
-			env.symbols.getVisibleSymbols('function', outside)['demo:example'],
-			undefined,
-		)
-		const local = node.locals?.function?.['demo:example']
-		t.assert.equal(core.LocalSymbol.is(local), true)
-		if (!core.LocalSymbol.is(local)) {
-			throw new Error('Expected local symbol')
-		}
-		t.assert.equal(local.usages.implementation?.length, 1)
-		await bind('')
-		t.assert.equal(env.view(outside)?.definition?.length, 1)
-		t.assert.equal(env.view(outside)?.definition?.[0].uri, env.fileUri)
-		await bind(header)
-		await bind('', false)
-		t.assert.equal(env.view(outside)?.definition?.length, 1)
 	})
 })
 

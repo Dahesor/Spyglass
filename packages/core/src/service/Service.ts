@@ -13,7 +13,7 @@ import type {
 import { ColorPresentation, completer, traversePreOrder } from '../processor/index.js'
 import { Range } from '../source/index.js'
 import type { SymbolLocation, SymbolUsageType } from '../symbol/index.js'
-import { SymbolImport, SymbolUsageTypes } from '../symbol/index.js'
+import { SymbolUsageTypes } from '../symbol/index.js'
 import { SymbolService } from '../symbol/Service.js'
 import {
 	CodeActionProviderContext,
@@ -301,44 +301,22 @@ export class Service {
 					doc.uri,
 				)
 				if (raw && symbol) {
-					const importedUsages = SymbolImport.getImportedUsageContainer(
-						symbolService,
-						raw,
-						doc.uri,
-					)
 					for (const searchedUsages of usageGroups) {
 						this.debug(
 							`Getting symbol locations of usage '${
 								searchedUsages.join(',')
 							}' for ${doc.uri} # ${doc.version} @ ${offset} with currentFileOnly=${currentFileOnly}`,
 						)
-						const rawLocations: SymbolLocation[] = []
-						for (const usage of searchedUsages) {
-							let locs = symbol[usage] ?? []
-							if (importedUsages?.[usage]?.length) {
-								const seen = new Set<string>()
-								locs = [...locs, ...importedUsages[usage]!].filter(location => {
-									const key = JSON.stringify([
-										location.uri,
-										location.range,
-										location.posRange,
-									])
-									if (seen.has(key)) {
-										return false
-									}
-									seen.add(key)
-									return true
-								})
-							}
-							if (currentFileOnly) {
-								locs = locs.filter((l) => l.uri === doc.uri)
-							}
-							for (const location of locs) {
-								rawLocations.push(location)
-							}
-						}
+						const rawLocations = this.project.dependencyManager.getLocations(
+							symbol,
+							doc.uri,
+							searchedUsages,
+						)
 						const locations: SymbolLocation[] = []
 						for (const loc of rawLocations) {
+							if (currentFileOnly && loc.uri !== doc.uri) {
+								continue
+							}
 							const mappedUri = fileUtil.isFileUri(loc.uri)
 								? loc.uri
 								: await this.project.fs.mapToDisk(loc.uri)

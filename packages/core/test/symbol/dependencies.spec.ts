@@ -1,6 +1,5 @@
 import {
 	LocalSymbol,
-	SymbolImport,
 	SymbolService,
 	SymbolSourceType as Provider,
 	SymbolStorage,
@@ -36,6 +35,40 @@ function declarePrivate(symbols: SymbolService) {
 }
 
 describe('dependency symbol exports', () => {
+	it('retains usage ownership across a portable snapshot and unloads only the requested package', t => {
+		const source = new SymbolService(new SymbolStorage())
+		source.query(inside, 'test', 'name').enter({
+			subcategory: 'dependency',
+			contribution: {
+				desc: 'dependency',
+				access: [{
+					visibility: Scope.Protected,
+					visibleWithin: [{ glob: 'file:///project/private/**' }],
+				}],
+			},
+			usage: { type: 'declaration' },
+		})
+		source.query(inside, 'test', 'name').enter({ usage: { type: 'reference' } })
+		const snapshot = structuredClone(source.storage.exportDependency('package'))
+		const target = new SymbolService(new SymbolStorage())
+		const query = target.query(outside, 'test', 'name').enter({
+			subcategory: 'project',
+			contribution: { desc: 'consumer' },
+			usage: { type: 'definition' },
+		})
+		const original = query.symbol
+		target.storage.importDependency(snapshot)
+		target.storage.importDependency(snapshot)
+		t.assert.equal(query.symbol, original)
+		t.assert.equal(query.symbolView?.subcategory, 'project')
+		t.assert.equal(query.symbolView?.reference, undefined)
+		t.assert.equal(target.query(inside, 'test', 'name').symbolView?.reference?.length, 1)
+		target.storage.removeDependencySymbols('package')
+		t.assert.equal(query.symbolView?.desc, 'consumer')
+		t.assert.equal(query.symbolView?.subcategory, 'project')
+		t.assert.equal(target.storage.getPaths(inside).size, 0)
+	})
+
 	it('shares existing and newly bound mcdoc names while keeping dependency symbols isolated', t => {
 		const project = new SymbolService(new SymbolStorage(undefined, mockResourceLocation))
 		const usage = { type: 'definition' } as const
@@ -51,13 +84,13 @@ describe('dependency symbol exports', () => {
 		t.assert.equal(dependency.getSymbolsInFile(inside).length, 0)
 		dependency.query(outside, 'function', 'shared').enter({ contribution: {}, usage })
 		t.assert.equal(project.query(inside, 'function', 'shared').symbol, undefined)
-		const exported = dependency.storage.getDependencyExports('package')
-		t.assert.deepEqual(Object.keys(exported), ['function'])
+		const exported = dependency.storage.exportDependency('package')
+		t.assert.deepEqual(Object.keys(exported.symbols), ['function'])
 	})
 
 	it('replaces a package at commit and retains consumer references to removed names', t => {
 		const project = new SymbolService(new SymbolStorage())
-		SymbolImport.replaceDependencySymbols(project, dependency(), 'package')
+		project.storage.importDependency(dependency().exportDependency('package'))
 		const query = project.query(inside, 'function', 'shared').enter({ usage: {} })
 		const source = new SymbolService(project.storage.createDependencyStorage())
 		source.query(outside, 'function', 'new').enter({
@@ -65,7 +98,11 @@ describe('dependency symbol exports', () => {
 			usage: { type: 'definition' },
 		})
 		const branch = project.cloneDelayed()
-		SymbolImport.replaceDependencySymbols(branch, source.storage, 'package')
+		branch.runOrDefer(() => {
+			const snapshot = source.storage.exportDependency('package')
+			branch.storage.removeDependencySymbols('package', false)
+			branch.storage.importDependency(snapshot)
+		})
 		t.assert.equal(query.symbolView?.definition?.length, 1)
 		t.assert.equal(project.query(inside, 'function', 'new').symbol, undefined)
 		branch.applyDelayedEdits()
@@ -77,21 +114,17 @@ describe('dependency symbol exports', () => {
 	it('queues dependency imports and removals in order without publishing speculative writes', t => {
 		const symbols = new SymbolService(new SymbolStorage())
 		const branch = symbols.cloneDelayed()
-		SymbolImport.mergeDependencySymbols(
-			branch,
-			dependency().getDependencyExports('first'),
-		)
-		SymbolImport.removeDependencySymbols(branch, 'first', false)
-		SymbolImport.mergeDependencySymbols(
-			branch,
-			dependency().getDependencyExports('second'),
-		)
+		const first = dependency().exportDependency('first')
+		const second = dependency().exportDependency('second')
+		branch.runOrDefer(() => branch.storage.importDependency(first))
+		branch.runOrDefer(() => branch.storage.removeDependencySymbols('first', false))
+		branch.runOrDefer(() => branch.storage.importDependency(second))
 		t.assert.deepEqual(symbols.storage.global, {})
 		branch.applyDelayedEdits()
 		branch.applyDelayedEdits()
 		const symbol = symbols.storage.lookup('function', ['shared']).symbol!
 		t.assert.equal(symbols.viewFromContext(symbol, outside)?.definition?.length, 1)
-		SymbolImport.removeDependencySymbols(symbols, 'second')
+		symbols.storage.removeDependencySymbols('second')
 		t.assert.equal(symbols.storage.lookup('function', ['shared']).symbol, undefined)
 	})
 	it('does not relocate imported command implementations into a local private doc', t => {
@@ -100,10 +133,7 @@ describe('dependency symbol exports', () => {
 			usage: { type: 'implementation' },
 		})
 		const symbols = new SymbolService(new SymbolStorage())
-		SymbolImport.mergeDependencySymbols(
-			symbols,
-			source.storage.getDependencyExports('package'),
-		)
+		symbols.storage.importDependency(source.storage.exportDependency('package'))
 		declarePrivate(symbols)
 		const raw = symbols.storage.global.function!['shared']
 		t.assert.equal(symbols.viewFromContext(raw, inside)?.implementation, undefined)
@@ -115,13 +145,13 @@ describe('dependency symbol exports', () => {
 	for (const importFirst of [true, false]) {
 		it(`keeps foreign file definitions independent of local private docs (import first: ${importFirst})`, t => {
 			const symbols = new SymbolService(new SymbolStorage())
-			const exported = dependency().getDependencyExports('package')
+			const exported = dependency().exportDependency('package')
 			if (importFirst) {
-				SymbolImport.mergeDependencySymbols(symbols, exported)
+				symbols.storage.importDependency(exported)
 				declarePrivate(symbols)
 			} else {
 				declarePrivate(symbols)
-				SymbolImport.mergeDependencySymbols(symbols, exported)
+				symbols.storage.importDependency(exported)
 			}
 			const raw = symbols.storage.global.function!['shared']
 			t.assert.equal(symbols.viewFromContext(raw, inside)?.desc, 'local private')
@@ -130,10 +160,10 @@ describe('dependency symbol exports', () => {
 				symbols.viewFromContext(raw, outside)?.definition?.[0].uri,
 				'file:///dependency/shared.mcfunction',
 			)
-			SymbolImport.removeDependencySymbols(symbols, 'package')
+			symbols.storage.removeDependencySymbols('package')
 			t.assert.equal(symbols.viewFromContext(raw, inside)?.desc, 'local private')
 			t.assert.equal(symbols.viewFromContext(raw, outside), undefined)
-			SymbolImport.mergeDependencySymbols(symbols, exported)
+			symbols.storage.importDependency(exported)
 			symbols.clear({ uri: 'file:///project/private/doc.mcfunction' })
 			t.assert.equal(
 				symbols.viewFromContext(raw, inside)?.definition?.[0].uri,
@@ -144,19 +174,13 @@ describe('dependency symbol exports', () => {
 	it('namespaces imported Global metadata by package and removes only that package usages', t => {
 		const symbols = new SymbolService(new SymbolStorage())
 		const source = dependency()
-		SymbolImport.mergeDependencySymbols(
-			symbols,
-			source.getDependencyExports('first'),
-		)
-		SymbolImport.mergeDependencySymbols(
-			symbols,
-			source.getDependencyExports('second'),
-		)
+		symbols.storage.importDependency(source.exportDependency('first'))
+		symbols.storage.importDependency(source.exportDependency('second'))
 		const raw = symbols.storage.global.function!['shared']
 		t.assert.equal(symbols.viewFromContext(raw, outside)?.definition?.length, 2)
-		SymbolImport.removeDependencySymbols(symbols, 'first')
+		symbols.storage.removeDependencySymbols('first')
 		t.assert.equal(symbols.viewFromContext(raw, outside)?.definition?.length, 1)
-		SymbolImport.removeDependencySymbols(symbols, 'second')
+		symbols.storage.removeDependencySymbols('second')
 		t.assert.equal(symbols.storage.global.function!['shared'], undefined)
 	})
 	it('exports Public and Protected scopes, excluding Internal, Private, Local and Imported', t => {
@@ -195,24 +219,23 @@ describe('dependency symbol exports', () => {
 				usage: { type: 'declaration' },
 			})
 		}
-		SymbolImport.mergeDependencySymbols(
-			source,
-			dependency().getDependencyExports('foreign'),
-		)
+		source.storage.importDependency(dependency().exportDependency('foreign'))
 		const before = SymbolTable.serialize(source.storage.global)
-		const exported = source.storage.getDependencyExports('package')
-		const symbols = new SymbolService(new SymbolStorage(exported, mockResourceLocation))
-		t.assert.deepEqual(Object.keys(exported.function!), ['public', 'namespace'])
+		const exported = source.storage.exportDependency('package')
+		const symbols = new SymbolService(new SymbolStorage(undefined, mockResourceLocation))
+		symbols.storage.importDependency(exported)
+		t.assert.deepEqual(Object.keys(exported.symbols['function']), ['public', 'namespace'])
+		const symbol = symbols.storage.global.function!['namespace']
 		t.assert.notEqual(
 			symbols.viewFromContext(
-				exported.function!['namespace'],
+				symbol,
 				'file:///consumer/data/demo/function/use',
 			),
 			undefined,
 		)
 		t.assert.equal(
 			symbols.viewFromContext(
-				exported.function!['namespace'],
+				symbol,
 				'file:///consumer/data/other/function/use',
 			),
 			undefined,
@@ -229,13 +252,13 @@ describe('dependency symbol exports', () => {
 			},
 			usage: { type: 'declaration' },
 		})
-		const exported = dependency().getDependencyExports('package')
-		SymbolImport.mergeDependencySymbols(symbols, exported)
-		SymbolImport.mergeDependencySymbols(symbols, exported)
+		const exported = dependency().exportDependency('package')
+		symbols.storage.importDependency(exported)
+		symbols.storage.importDependency(exported)
 		const raw = symbols.storage.global.function!['shared']
 		t.assert.equal(symbols.viewFromContext(raw, outside)?.desc, 'local')
 		t.assert.equal(symbols.viewFromContext(raw, outside)?.data, 'local data')
-		SymbolImport.removeDependencySymbols(symbols, 'package')
+		symbols.storage.removeDependencySymbols('package')
 		t.assert.equal(symbols.viewFromContext(raw, outside)?.desc, 'local')
 	})
 	it('removes metadata-only imports and preserves the remaining package', t => {
@@ -245,14 +268,11 @@ describe('dependency symbol exports', () => {
 		})
 		const symbols = new SymbolService(new SymbolStorage())
 		for (const checksum of ['first', 'second']) {
-			SymbolImport.mergeDependencySymbols(
-				symbols,
-				source.storage.getDependencyExports(checksum),
-			)
+			symbols.storage.importDependency(source.storage.exportDependency(checksum))
 		}
-		SymbolImport.removeDependencySymbols(symbols, 'first')
+		symbols.storage.removeDependencySymbols('first')
 		t.assert.notEqual(symbols.storage.global.item!['metadata'], undefined)
-		SymbolImport.removeDependencySymbols(symbols, 'second')
+		symbols.storage.removeDependencySymbols('second')
 		t.assert.equal(symbols.storage.global.item!['metadata'], undefined)
 	})
 	it('exports only public members of a symbol', t => {
@@ -266,8 +286,8 @@ describe('dependency symbol exports', () => {
 				'internal',
 				query => query.enter({ contribution: { access: [{ visibility: Scope.Internal }] } }),
 			)
-		const exported = source.storage.getDependencyExports('package')
-		const parent = exported['test']!['parent']
+		const exported = source.storage.exportDependency('package')
+		const parent = exported.symbols['test']['parent']
 		t.assert.deepEqual(Object.keys(parent.members!), ['public'])
 	})
 })

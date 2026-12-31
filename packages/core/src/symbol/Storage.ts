@@ -1,5 +1,6 @@
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 import { StateProxy } from '../common/StateProxy.js'
+import { type DependencyExports, exportDependency } from './dependencyExports.js'
 import type { SymbolAddition, SymbolContributionInput } from './Query.js'
 import type { SymbolClearOptions, SymbolLocationEntry } from './Service.js'
 import type {
@@ -16,6 +17,7 @@ import type {
 	SymbolLocation,
 	SymbolLookupResult,
 	SymbolMap,
+	SymbolUsages,
 	SymbolUsageType,
 	UnlinkedSymbolMap,
 	UnlinkedSymbolTable,
@@ -31,21 +33,21 @@ import {
 	SymbolUsageTypes,
 	SymbolVisibility,
 } from './Symbol.js'
-import { cloneMetadata, linkOwned } from './util/link.js'
+import { cloneMetadata } from './util/link.js'
 import {
 	appendUsage,
 	getInternalMetadata,
 	hasDetachedUsages,
+	importLocation,
 	refreshDetachedUsages,
 	setInternalMetadata,
-	storeLocation,
+	storeUsages,
 } from './util/location.js'
-import { canResolveDirectly, SymbolResolution, type SymbolVariant } from './util/resolution.js'
+import { SymbolResolution } from './util/resolution.js'
 import {
 	bindSymbol,
 	createLocation,
 	forEachLocationOfSymbol,
-	forEachSymbol,
 	forEachSymbolInMap,
 	getWriteTarget,
 	isTrimmable,
@@ -86,6 +88,7 @@ interface UriSymbolCache {
 export class SymbolStorage {
 	readonly #table: MutableSymbolTable<MutableGlobalSymbol>
 	readonly #contributionsByUri = new Map<string, Set<MutableGlobalSymbol>>()
+	#sharedMcdoc?: SymbolStorage
 	readonly #trimCandidates = new Set<string>()
 	readonly #usagesByContributor = new Map<string | undefined, UriSymbolCache>()
 
@@ -125,6 +128,9 @@ export class SymbolStorage {
 		doc: TextDocument | string,
 		contributor?: string,
 	): GlobalSymbol {
+		if (this.#sharedMcdoc && (category === 'mcdoc' || category === 'mcdoc/dispatcher')) {
+			return this.#sharedMcdoc.enter(category, path, addition, doc, contributor)
+		}
 		if ('data' in addition && addition.data !== undefined) {
 			throw new Error('Use contribution to write global symbol metadata.')
 		}
@@ -226,6 +232,10 @@ export class SymbolStorage {
 	}
 
 	removeLocations(raw: GlobalSymbol, predicate: (entry: SymbolLocationEntry) => boolean): void {
+		if (this.#sharedMcdoc && (raw.category === 'mcdoc' || raw.category === 'mcdoc/dispatcher')) {
+			this.#sharedMcdoc.removeLocations(raw, predicate)
+			return
+		}
 		const { symbol } = lookupSymbolInTable(this.#table, raw.category, raw.path)
 		if (!symbol || symbol !== StateProxy.dereference(raw)) {
 			throw new Error('Cannot remove locations from a symbol outside this storage.')
@@ -380,19 +390,28 @@ export class SymbolStorage {
 		}
 	}
 
-	/** Reconstruct derived indexes */
-	rebuildIndex(): void {
+	private rebuildIndex(): void {
 		this.#usagesByContributor.clear()
 		this.#contributionsByUri.clear()
 		this.#trimCandidates.clear()
-		forEachSymbol(this.#table, symbol => this.indexSymbol(symbol))
+		for (const [category, map] of Object.entries(this.#table)) {
+			if (this.#sharedMcdoc && (category === 'mcdoc' || category === 'mcdoc/dispatcher')) {
+				continue
+			}
+			if (map) {
+				forEachSymbolInMap(map, symbol => this.indexSymbol(symbol))
+			}
+		}
 	}
 
-	createView(uri: string): SymbolStorage {
+	createView(uri: string, dependency?: string): SymbolStorage {
 		const view = new SymbolStorage(undefined, this.resolveResourceLocation)
 		for (const [category, source] of Object.entries(this.global)) {
 			if (source) {
-				const map = createViewMap(source, symbol => view.indexSymbol(symbol))
+				const checksum = category === 'mcdoc' || category === 'mcdoc/dispatcher'
+					? undefined
+					: dependency
+				const map = createViewMap(source, symbol => view.indexSymbol(symbol), checksum)
 				view.#table[category] = map
 			}
 		}
@@ -408,6 +427,7 @@ export class SymbolStorage {
 
 	createDependencyStorage(): SymbolStorage {
 		const dependency = new SymbolStorage(undefined, this.resolveResourceLocation)
+		dependency.#sharedMcdoc = this
 		for (const category of McdocCategories) {
 			const shared = this.#table[category] ??= createSymbolMap<MutableGlobalSymbol>()
 			dependency.#table[category] = shared
@@ -415,126 +435,164 @@ export class SymbolStorage {
 		return dependency
 	}
 
-	getDependencyExports(checksum: string): GlobalSymbolTable {
-		const projectMap = (map: SymbolMap): UnlinkedSymbolMap => {
-			const result: UnlinkedSymbolMap = Object.create(null)
-			for (const [name, symbol] of Object.entries(map)) {
-				if (symbol.isLocal) {
-					continue
-				}
-				const exported = this.dependencyExport(symbol, checksum)
-				if (!exported) {
-					continue
-				}
-				result[name] = cloneMetadata(exported)
-				if (symbol.members) {
-					result[name].members = projectMap(symbol.members)
-				}
-			}
-			return result
-		}
-		const exported: UnlinkedSymbolTable = Object.create(null)
-		for (const [category, map] of Object.entries(this.global)) {
-			// Projects share the mcdoc tables directly.
-			if (map && category !== 'mcdoc' && category !== 'mcdoc/dispatcher') {
-				exported[category] = projectMap(map)
-			}
-		}
-		return linkOwned(exported)
+	/** Capture the exportable portion of this table. */
+	exportDependency(checksum: string): DependencyExports {
+		return exportDependency(
+			this.global,
+			checksum,
+			symbol => getSymbolResolution(symbol, this.resolveResourceLocation),
+		)
 	}
 
-	private dependencyExport(
-		symbol: GlobalSymbol,
-		checksum: string,
-	): Pick<GlobalSymbol, 'subcategory' | 'contributions' | 'usages'> | undefined {
-		const resolution = canResolveDirectly(symbol)
-			? undefined
-			: getSymbolResolution(symbol, this.resolveResourceLocation)
-		const contributions: SymbolContribution[] = []
-		const targets = new Map<SymbolVariant, string>()
-		function add(
-			contribution: SymbolContribution | undefined,
-			variant?: SymbolVariant,
-			origin?: SymbolLocation,
-		): void {
-			const access = variant?.access ?? { visibility: SymbolVisibility.Public }
-			const { visibility } = access
-			if (visibility !== SymbolVisibility.Public && visibility !== SymbolVisibility.Protected) {
-				return
-			}
-			const identifier = importedId(checksum, contribution?.identifier, visibility)
-			const source = contribution?.origin ?? origin
-			if (!source) {
-				return
-			}
-			contributions.push({
-				...contribution,
-				identifier,
-				importedFrom: checksum,
-				source: contribution?.source ?? SymbolSourceType.Regular,
-				origin: { uri: source.uri, contributor: source.contributor },
-				access: [contribution?.access.find(a => a.visibility === visibility) ?? access],
-			})
-			if (variant && !targets.has(variant)) {
-				targets.set(variant, identifier)
-			}
-		}
-		for (const contribution of symbol.contributions) {
-			if (contribution.importedFrom !== undefined) {
-				continue
-			}
-			if (!resolution) {
-				add(contribution)
-			} else {
-				for (const variant of resolution.getVariantsByContributionId(contribution.identifier)) {
-					add(contribution, variant)
+	/** Merge exported symbols from another storage into this one */
+	importDependency(snapshot: DependencyExports): void {
+		const merge = (
+			category: string,
+			source: UnlinkedSymbolMap,
+			target: MutableGlobalMap,
+			parent?: MutableGlobalSymbol,
+		): void => {
+			for (const [identifier, entry] of Object.entries(source)) {
+				const symbol: MutableGlobalSymbol = target[identifier] ??= {
+					category,
+					identifier,
+					path: parent ? [...parent.path, identifier] : [identifier],
+					parentMap: target,
+					parentSymbol: parent,
+					contributions: [],
+					usages: {},
+				}
+				symbol.subcategory ??= entry.subcategory
+				if (symbol.contributions.some(c => c.importedFrom === snapshot.checksum)) {
+					this.#removeImportedName(symbol, snapshot.checksum)
+				}
+				symbol.contributions.push(...cloneMetadata(entry.contributions))
+				this.#invalidate(symbol)
+				for (const type of SymbolUsageTypes) {
+					for (const stored of entry.usages[type] ?? []) {
+						this.#append(symbol, type, importLocation(cloneMetadata(stored)))
+					}
+				}
+				if (entry.members) {
+					merge(
+						category,
+						entry.members,
+						symbol.members ??= createSymbolMap<MutableGlobalSymbol>(),
+						symbol,
+					)
 				}
 			}
 		}
-		// The dependency needs a public provider even if it was implicit in its source project.
-		const publicVariant = resolution?.publicVariant
-		if (resolution && publicVariant && !publicVariant.contribution) {
-			const view = resolution.getView(publicVariant)
-			add(undefined, publicVariant, view.definition?.[0] ?? view.implementation?.[0])
-		} else if (!resolution && !symbol.contributions.length) {
-			const { definition, implementation } = symbol.usages
-			add(undefined, undefined, definition?.[0] ?? implementation?.[0])
+		for (const [category, map] of Object.entries(snapshot.symbols)) {
+			if (map && category !== 'mcdoc' && category !== 'mcdoc/dispatcher') {
+				merge(category, map, this.#table[category] ??= createSymbolMap<MutableGlobalSymbol>())
+			}
 		}
-		if (!contributions.length) {
+		this.trim()
+	}
+
+	/** Return the project usages of a foreign imported symbol */
+	getImportedUsageContainer(symbol: Symbol, uri: string): SymbolUsages | undefined {
+		if (symbol.isLocal || this.owns(symbol)) {
 			return undefined
 		}
-		const usages: MutableSymbolUsages = {}
-		const selected = new Map<string, SymbolVariant | undefined>()
-		for (const type of SymbolUsageTypes) {
-			for (const location of symbol.usages[type] ?? []) {
-				if (getInternalMetadata(location)?.importedFrom !== undefined) {
-					continue
-				}
-				const importedTargets: string[] = []
-				if (resolution) {
-					resolution.forEachUsageVariant(location, variant => {
-						const id = targets.get(variant)
-						if (id !== undefined) {
-							importedTargets.push(id)
-						}
-					}, selected)
-				} else {
-					importedTargets.push(contributions[0].identifier)
-				}
-				if (!importedTargets.length) {
-					continue
-				}
-				const publicOnly = !resolution
-					|| (importedTargets.length === 1 && publicVariant
-						&& targets.get(publicVariant) === importedTargets[0])
-				const stored = storeLocation(location, {
-					importedFrom: checksum,
-					...(publicOnly ? {} : { importedTargets }),
-				})
-				appendUsage(usages, type, stored)
+		const { resolveResourceLocation } = this
+		const sourceResolution = getSymbolResolution(symbol, resolveResourceLocation)
+		const source = sourceResolution.selectVariant(uri)
+		if (
+			!source || (source.access.visibility !== SymbolVisibility.Public
+				&& source.access.visibility !== SymbolVisibility.Protected)
+		) {
+			return undefined
+		}
+		const imported = this.lookup(symbol.category, symbol.path).symbol
+		if (!imported || imported === symbol) {
+			return undefined
+		}
+		const contribution = source.contribution
+		let origin = contribution?.origin
+		if (!origin) {
+			const view = sourceResolution.getView(source)
+			origin = view.definition?.[0] ?? view.implementation?.[0]
+		}
+		if (!origin) {
+			return undefined
+		}
+		const candidate = imported.contributions.find(c =>
+			c.importedFrom !== undefined && c.origin.uri === origin.uri
+			&& c.origin.contributor === origin.contributor
+			&& c.identifier === (contribution?.importedFrom !== undefined
+					? contribution.identifier
+					: importedId(c.importedFrom, contribution?.identifier, source.access.visibility))
+		)
+		if (!candidate) {
+			return undefined
+		}
+		const resolution = getSymbolResolution(imported, resolveResourceLocation)
+		const variant = resolution.getVariantsByContributionId(candidate.identifier).find(v =>
+			v.access.visibility === source.access.visibility
+		)
+		return variant && resolution.getView(variant)
+	}
+
+	#removeImportedName(symbol: MutableGlobalSymbol, checksum?: string): void {
+		const matches = (source?: string) =>
+			source !== undefined && (checksum === undefined || source === checksum)
+		this.#removeLocations(
+			symbol,
+			({ location }) => matches(getInternalMetadata(location)?.importedFrom),
+			false,
+		)
+		this.#removeContributions(symbol, c => matches(c.importedFrom))
+	}
+
+	removeDependencySymbols(checksum?: string, shouldTrim = true): void {
+		for (const [category, map] of Object.entries(this.#table)) {
+			if (map && category !== 'mcdoc' && category !== 'mcdoc/dispatcher') {
+				forEachSymbolInMap(map, symbol => this.#removeImportedName(symbol, checksum))
 			}
 		}
-		return { subcategory: symbol.subcategory, contributions, usages }
+		if (shouldTrim) {
+			this.trim()
+		}
+	}
+
+	/** @returns An unlinked table that does not contain symbols from dependencies (for caching) */
+	getProjectSymbols(isDependency: (uri: string) => boolean): UnlinkedSymbolTable {
+		const copyMap = (map: SymbolMap<GlobalSymbol>): UnlinkedSymbolMap | undefined => {
+			const result: UnlinkedSymbolMap = Object.create(null)
+			for (const [name, symbol] of Object.entries(map)) {
+				const contributions = symbol.contributions.filter(c =>
+					c.importedFrom === undefined && !isDependency(c.origin.uri)
+				)
+				const usages: MutableSymbolUsages = {}
+				for (const type of SymbolUsageTypes) {
+					const locations = symbol.usages[type]?.filter(l =>
+						getInternalMetadata(l)?.importedFrom === undefined && !isDependency(l.uri)
+					)
+					if (locations?.length) {
+						usages[type] = locations
+					}
+				}
+				const members = symbol.members && copyMap(symbol.members)
+				if (contributions.length || Object.keys(usages).length || members) {
+					result[name] = {
+						subcategory: symbol.subcategory,
+						contributions,
+						usages: storeUsages(usages),
+						members,
+					}
+				}
+			}
+			return Object.keys(result).length ? result : undefined
+		}
+		const result: UnlinkedSymbolTable = Object.create(null)
+		for (const [category, map] of Object.entries(this.global)) {
+			if (map) {
+				result[category] = copyMap(map)
+			}
+		}
+		return result
 	}
 
 	private indexLocation(symbol: Symbol, location: SymbolLocation): void {
@@ -628,10 +686,32 @@ function prepareContribution(
 	return { index, next }
 }
 
+function limitToDependency(map: MutableGlobalMap, checksum: string): void {
+	for (const symbol of Object.values(map)) {
+		symbol.contributions = symbol.contributions.filter(c => c.importedFrom === checksum)
+		if (!symbol.contributions.length) {
+			delete map[symbol.identifier]
+			continue
+		}
+		removeUsages(
+			symbol,
+			({ location }) => getInternalMetadata(location)?.importedFrom !== checksum,
+		)
+		if (symbol.members) {
+			limitToDependency(symbol.members, checksum)
+		}
+	}
+}
+
 function createViewMap(
 	source: SymbolMap<GlobalSymbol>,
 	indexSymbol: (symbol: MutableGlobalSymbol) => void,
+	checksum?: string,
 ): MutableGlobalMap {
+	const includes = (key: string | symbol) =>
+		typeof key === 'string' && Object.hasOwn(source, key)
+		&& (checksum === undefined
+			|| source[key].contributions.some(c => c.importedFrom === checksum))
 	const deleted = new Set<string | symbol>()
 	const map: MutableGlobalMap = new Proxy<MutableGlobalMap>(
 		createSymbolMap<MutableGlobalSymbol>(),
@@ -639,28 +719,30 @@ function createViewMap(
 			get(target, key, receiver) {
 				if (
 					typeof key !== 'string' || Object.hasOwn(target, key) || deleted.has(key)
-					|| !Object.hasOwn(source, key)
+					|| !includes(key)
 				) {
 					return Reflect.get(target, key, receiver)
 				}
 				const copied = SymbolTable.copyForView(source[key]) as MutableGlobalMap
+				if (checksum !== undefined) {
+					limitToDependency(copied, checksum)
+				}
 				const symbol = target[key] = copied[key]
 				symbol.parentMap = map
 				forEachSymbolInMap(copied, indexSymbol)
 				return symbol
 			},
 			set: (target, key, value) => Reflect.set(target, key, value),
-			has: (target, key) =>
-				Reflect.has(target, key) || !deleted.has(key) && Reflect.has(source, key),
+			has: (target, key) => Reflect.has(target, key) || !deleted.has(key) && includes(key),
 			ownKeys: target => [
 				...new Set([
-					...Reflect.ownKeys(source).filter(key => !deleted.has(key)),
+					...Reflect.ownKeys(source).filter(key => !deleted.has(key) && includes(key)),
 					...Reflect.ownKeys(target),
 				]),
 			],
 			getOwnPropertyDescriptor(target, key) {
 				const descriptor = Reflect.getOwnPropertyDescriptor(target, key)
-				if (descriptor || deleted.has(key) || !Object.hasOwn(source, key)) {
+				if (descriptor || deleted.has(key) || !includes(key)) {
 					return descriptor
 				}
 				return {

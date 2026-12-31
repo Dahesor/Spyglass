@@ -1,4 +1,4 @@
-export * from './imported.js'
+export type { DependencyExports } from './dependencyExports.js'
 export {
 	LocalSymbol,
 	type LocalSymbolContext,

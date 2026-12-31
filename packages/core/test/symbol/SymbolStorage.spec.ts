@@ -32,15 +32,15 @@ describe('SymbolStorage ownership', () => {
 		const child: string = 'toString'
 		storage.enter('__proto__', [parent], { contribution: {}, usage }, doc)
 		storage.enter('__proto__', [parent, child], { contribution: {}, usage }, doc)
-		const exported = storage.getDependencyExports('dep')
+		const exported = storage.exportDependency('dep')
 		const consumer = new SymbolStorage()
-		consumer.mergeDependencySymbols(exported)
+		consumer.importDependency(exported)
 		for (
 			const table of [
 				storage.global,
 				SymbolTable.deserialize(SymbolTable.serialize(storage.global)),
 				storage.createView(doc.uri).global,
-				exported,
+				SymbolTable.link(exported.symbols),
 				consumer.global,
 			]
 		) {
@@ -178,8 +178,9 @@ describe('SymbolStorage ownership', () => {
 			child => child.enter({ contribution: {}, usage: { type: 'definition' } }),
 		)
 		t.assert.deepEqual(Object.keys(query.visibleMembers), ['__proto__'])
-		const exported = service.storage.getDependencyExports('package')
-		const imports = new SymbolService(new SymbolStorage(exported))
+		const exported = service.storage.exportDependency('package')
+		const imports = new SymbolService(new SymbolStorage())
+		imports.storage.importDependency(exported)
 		const restored = SymbolTable.deserialize(SymbolTable.serialize(service.storage.global))
 		for (const symbols of [service, imports, new SymbolService(new SymbolStorage(restored))]) {
 			const child = symbols.storage.lookup('constructor', ['toString', '__proto__']).symbol

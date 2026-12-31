@@ -6,7 +6,6 @@ import {
 	Logger,
 	Range,
 	Service,
-	SymbolImport,
 	SymbolNode,
 	SymbolService,
 	SymbolSourceType,
@@ -91,9 +90,8 @@ describe('Service.getDefinitionLocations()', () => {
 				usage: { type: 'reference', range: Range.create(1, 2) },
 			})
 			const source = dependency.storage.global.objective!['aaaaaa']
-			SymbolImport.mergeDependencySymbols(
-				new SymbolService(service.project.symbolStorage),
-				dependency.storage.getDependencyExports('package'),
+			service.project.symbolStorage.importDependency(
+				dependency.storage.exportDependency('package'),
 			)
 			const importedView = SymbolTable.link(
 				SymbolTable.unlink(service.project.symbolStorage.global),
@@ -166,9 +164,8 @@ describe('Service.getDefinitionLocations()', () => {
 		}
 		const first = makeDependency('file:///dependency/first.mcfunction')
 		const second = makeDependency('file:///dependency/second.mcfunction')
-		SymbolImport.mergeDependencySymbols(
-			new SymbolService(service.project.symbolStorage),
-			second.storage.getDependencyExports('second'),
+		service.project.symbolStorage.importDependency(
+			second.storage.exportDependency('second'),
 		)
 		new SymbolService(service.project.symbolStorage).query(doc, 'objective', 'aaaaaa')
 			.enter({

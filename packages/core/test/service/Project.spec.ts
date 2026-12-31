@@ -221,12 +221,51 @@ describe('Project', () => {
 			await project.close()
 		}
 	})
+	it('watches project configs but only imports language files from dependencies', async () => {
+		const { project } = await setup({
+			'/root/spyglass.json': JSON.stringify({ env: { dependencies: ['file:///dependency/'] } }),
+			'/dependency/spyglass.json': '{}',
+			'/dependency/.spyglassrc': '{}',
+			'/dependency/.spyglassrc.json': '{}',
+			'/dependency/data/demo/recipe/spyglass.json': 'foo',
+		}, [({ meta }) => {
+			meta.registerLanguage('json', {
+				extensions: ['.json'],
+				uriPredicate: uri => uri.includes('/data/'),
+				parser: literal('foo'),
+			})
+			meta.registerBinder<LiteralNode>('literal', (node, ctx) => {
+				ctx.symbols.query(ctx.doc, 'recipe', 'demo:spyglass').enter({
+					contribution: {},
+					usage: { type: 'definition', node },
+				})
+			})
+		}])
+		try {
+			for (const name of ConfigService.ConfigFileNames) {
+				assert.equal(project.shouldExclude(ProjectRoot + name), false)
+			}
+			const uri = 'file:///dependency/data/demo/recipe/spyglass.json'
+			assert.deepEqual([...project.dependencyManager.files], [uri])
+			const recipe = project.symbolStorage.global.recipe!['demo:spyglass']
+			const view = new SymbolService(project.symbolStorage).viewFromContext(recipe, ProjectRoot)
+			assert.equal(view?.definition?.[0].uri, uri)
+		} finally {
+			await project.close()
+		}
+	})
 	it('keeps archive dependency views separate from project files', async t => {
 		const { project } = await setup({
 			'/root/spyglass.json': JSON.stringify({ env: { dependencies: ['@first', '@second'] } }),
 			'/root/local.spyglasstest': 'foo',
 		}, [({ meta, externals }) => {
 			externals.archive.decompressBall = async bytes => [{
+				path: 'spyglass.json',
+				type: 'file',
+				mode: 0o644,
+				mtime: '',
+				data: new TextEncoder().encode('{}'),
+			}, {
 				path: 'value.spyglasstest',
 				type: 'file',
 				mode: 0o644,
@@ -378,7 +417,7 @@ describe('Project', () => {
 			}
 		})
 	}
-	it('ignores duplicate checksums, prefers cached packages, and adopts a remaining copy', async () => {
+	it('chooses the first configured copy of a dependency even after a cache reload', async () => {
 		const initializer: ProjectInitializer = ({ meta }) => {
 			meta.registerLanguage('spyglasstest', {
 				extensions: ['.spyglasstest'],
@@ -424,7 +463,7 @@ describe('Project', () => {
 			})
 			await reloaded.init()
 			await reloaded.ready()
-			assert.deepEqual(reloaded.cacheService.imports.map(value => value.uri), [first])
+			assert.deepEqual(reloaded.cacheService.imports.map(value => value.uri), [copy])
 			reloaded.config = ConfigService.merge(reloaded.config, { env: { dependencies: [first] } })
 			await reloaded.restart()
 			reloaded.config = ConfigService.merge(reloaded.config, {
@@ -442,7 +481,7 @@ describe('Project', () => {
 			await reloaded?.close()
 		}
 	})
-	it('replaces a cached import when the package at the same URI changes', async () => {
+	it('loads changed dependency content at the same URI', async () => {
 		const initializer: ProjectInitializer = ({ meta }) => {
 			meta.registerLanguage('spyglasstest', {
 				extensions: ['.spyglasstest'],
@@ -568,7 +607,7 @@ describe('Project', () => {
 			await project.close()
 		}
 	})
-	it('imports only dependency exports through spyglass.json and preserves them after cache reload', async () => {
+	it('restores project symbols and binds dependencies again after cache reload', async () => {
 		const names = [
 			'public',
 			'internal',
@@ -752,6 +791,12 @@ describe('Project', () => {
 			try {
 				await reloaded.init()
 				assert.deepEqual(reloaded.cacheService.imports, project.cacheService.imports)
+				const cached = reloaded.symbolStorage.global.function!
+				assert.equal(cached['demo:public'], undefined)
+				assert.equal(cached['demo:external'], undefined)
+				assert.equal(cached['demo:shared'].contributions.length, 1)
+				assert.equal(cached['demo:shared'].contributions[0].desc, 'internal base')
+				assert.equal(cached['demo:shared'].usages.definition?.length, 1)
 				await reloaded.ready({
 					projectRootsWatcher: new TestFileWatcher(project.externals, [ProjectRoot]),
 				})
@@ -763,7 +808,7 @@ describe('Project', () => {
 					'internal',
 				)
 				assertExports(reloaded)
-				assert.deepEqual(dependencyReads, [false])
+				assert.deepEqual(dependencyReads, [false, false])
 				const service = new SymbolService(reloaded.symbolStorage)
 				service.query(
 					`${ProjectRoot}private/doc.mcfunction`,

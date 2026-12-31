@@ -3,7 +3,7 @@
 import type { DecompressedFile, Externals, Logger } from '../common/index.js'
 import { getSha1, normalizeUri, Uri } from '../common/index.js'
 import { TwoWayMap } from '../common/TwoWayMap.js'
-import type { Dependency } from './Dependency.js'
+import type { DependencySource } from './Dependency.js'
 import type { RootUriString } from './fileUtil.js'
 import { fileUtil } from './fileUtil.js'
 
@@ -210,8 +210,12 @@ export class FileUriSupporter implements UriProtocolSupporter {
 		return uri
 	}
 
+	static rootFor(uri: string): RootUriString {
+		return fileUtil.ensureEndingSlash(normalizeUri(uri))
+	}
+
 	static async create(
-		dependencies: readonly Dependency[],
+		dependencies: readonly DependencySource[],
 		externals: Externals,
 		logger: Logger,
 	): Promise<FileUriSupporter> {
@@ -226,7 +230,7 @@ export class FileUriSupporter implements UriProtocolSupporter {
 			let { uri } = dependency
 			try {
 				if (fileUtil.isFileUri(uri) && (await externals.fs.stat(uri)).isDirectory()) {
-					uri = fileUtil.ensureEndingSlash(normalizeUri(uri))
+					uri = FileUriSupporter.rootFor(uri)
 					roots.push(uri as RootUriString)
 					files.set(uri, await fileUtil.getAllFiles(externals, uri))
 				}
@@ -319,6 +323,14 @@ export class ArchiveUriSupporter implements UriProtocolSupporter {
 		}
 	}
 
+	private static archiveName(input: Exclude<DependencySource, { type: 'directory' }>): string {
+		return input.type === 'tarball-file' ? fileUtil.basename(input.uri) : input.name
+	}
+
+	static rootFor(input: Exclude<DependencySource, { type: 'directory' }>): RootUriString {
+		return this.getUri(this.archiveName(input))
+	}
+
 	private static getUri(archiveName: string): RootUriString
 	private static getUri(archiveName: string, pathInArchive: string): string
 	private static getUri(archiveName: string, pathInArchive = '') {
@@ -340,7 +352,7 @@ export class ArchiveUriSupporter implements UriProtocolSupporter {
 	}
 
 	static async create(
-		dependencies: readonly Dependency[],
+		dependencies: readonly DependencySource[],
 		externals: Externals,
 		logger: Logger,
 	): Promise<ArchiveUriSupporter> {
@@ -352,9 +364,7 @@ export class ArchiveUriSupporter implements UriProtocolSupporter {
 				continue
 			}
 
-			const archiveName = dependency.type === 'tarball-file'
-				? fileUtil.basename(dependency.uri)
-				: dependency.name
+			const archiveName = this.archiveName(dependency)
 			try {
 				if (entries.has(archiveName)) {
 					throw new Error(`A different archive with ${archiveName} already exists`)

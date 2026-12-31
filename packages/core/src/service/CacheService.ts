@@ -2,6 +2,7 @@ import type { TextDocument } from 'vscode-languageserver-textdocument'
 import {
 	bigintJsonLosslessReplacer,
 	bigintJsonLosslessReviver,
+	getOrInsertComputed,
 	getSha1,
 	Uri,
 } from '../common/index.js'
@@ -17,7 +18,7 @@ import type { Project } from './Project.js'
  * The format version of the cache. Should be increased when any changes that
  * could invalidate the cache are introduced to the Spyglass codebase.
  */
-export const LatestCacheVersion = 10
+export const LatestCacheVersion = 11
 
 /**
  * Checksums of cached files or roots.
@@ -80,7 +81,7 @@ export class CacheService {
 	constructor(private readonly cacheRoot: RootUriString, private readonly project: Project) {
 		this.project.on('documentUpdated', async ({ doc, isView }) => {
 			if (
-				isView || !this.#hasValidatedFiles
+				isView || !this.#hasValidatedFiles || this.project.isFromDependency(doc.uri)
 				// Do not save checksums for file schemes that we cannot map to disk (e.g. 'untitled:'
 				// for untitled files in VS Code)
 				|| !(doc.uri.startsWith(ArchiveUriSupporter.Protocol) || doc.uri.startsWith('file:'))
@@ -101,6 +102,9 @@ export class CacheService {
 				return
 			}
 			for (const root of roots) {
+				if (this.project.isFromDependency(root)) {
+					continue
+				}
 				try {
 					this.checksums.roots[root] = await this.project.fs.hash(root)
 				} catch (e) {
@@ -116,7 +120,7 @@ export class CacheService {
 			}
 		})
 		this.project.on('documentErrored', ({ uri, errors, isView }) => {
-			if (isView) {
+			if (isView || this.project.isFromDependency(uri)) {
 				return
 			}
 			if (errors.length) {
@@ -189,7 +193,7 @@ export class CacheService {
 		return ans
 	}
 
-	async validate(fileHashes: ReadonlyMap<string, string> = new Map()): Promise<ValidateResult> {
+	async validate(): Promise<ValidateResult> {
 		const ans: ValidateResult = {
 			addedFiles: [],
 			changedFiles: [],
@@ -200,7 +204,7 @@ export class CacheService {
 		const unchangedRoots: string[] = []
 		for (const [uri, checksum] of Object.entries(this.checksums.roots)) {
 			try {
-				const hash = fileHashes.get(uri) ?? await this.project.fs.hash(uri)
+				const hash = await this.project.fs.hash(uri)
 				if (hash === checksum) {
 					unchangedRoots.push(uri)
 				}
@@ -213,6 +217,11 @@ export class CacheService {
 		}
 
 		for (const [uri, checksum] of Object.entries(this.checksums.files)) {
+			if (this.project.isFromDependency(uri)) {
+				delete this.checksums.files[uri]
+				ans.removedFiles.push(uri)
+				continue
+			}
 			if (unchangedRoots.some((root) => fileUtil.isSubUriOf(uri, root))) {
 				ans.unchangedFiles.push(uri)
 				continue
@@ -223,7 +232,7 @@ export class CacheService {
 			}
 
 			try {
-				const hash = fileHashes.get(uri) ?? await this.project.fs.hash(uri)
+				const hash = await this.project.fs.hash(uri)
 				if (hash === checksum) {
 					ans.unchangedFiles.push(uri)
 				} else {
@@ -244,7 +253,7 @@ export class CacheService {
 		}
 
 		for (const uri of this.project.getTrackedFiles()) {
-			if (!(uri in this.checksums.files)) {
+			if (!this.project.isFromDependency(uri) && !(uri in this.checksums.files)) {
 				ans.addedFiles.push(uri)
 			}
 		}
@@ -265,12 +274,15 @@ export class CacheService {
 		let filePath: string | undefined
 		try {
 			filePath = await this.getCacheFileUri()
+			const origins = new Map<string, boolean>()
 			const cache: CacheFile = {
 				version: LatestCacheVersion,
 				projectRoots: this.project.projectRoots,
 				checksums: this.checksums,
 				imports: this.imports,
-				symbols: SymbolTable.unlink(this.project.symbolStorage.global),
+				symbols: this.project.symbolStorage.getProjectSymbols(uri =>
+					getOrInsertComputed(origins, uri, key => this.project.isFromDependency(key))
+				),
 				errors: Object.fromEntries(
 					Object.entries(this.errors).filter(([, errors]) => errors.length),
 				),

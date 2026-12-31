@@ -653,7 +653,7 @@ export class ConfigService extends EventDispatcher<{ changed: ConfigEvent; error
 		super()
 
 		const handler = async ({ uri }: { uri: string }) => {
-			if (ConfigService.isConfigFile(uri)) {
+			if (this.isProjectConfigFile(uri)) {
 				this.emit('changed', { config: await this.load() })
 			}
 		}
@@ -697,6 +697,11 @@ export class ConfigService extends EventDispatcher<{ changed: ConfigEvent; error
 
 	public static isConfigFile(this: void, uri: string): boolean {
 		return ConfigService.ConfigFileNames.some((n) => uri.endsWith(`/${n}`))
+	}
+
+	public isProjectConfigFile(uri: string): boolean {
+		return ConfigService.isConfigFile(uri)
+			&& this.project.projectRoots.includes(`${fileUtil.dirname(uri)}/`)
 	}
 
 	public static merge(base: Config, ...overrides: any[]): Config {

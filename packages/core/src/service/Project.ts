@@ -5,7 +5,6 @@ import type { Externals, IntervalId } from '../common/index.js'
 import {
 	bufferToString,
 	EventDispatcher,
-	getSha1,
 	Logger,
 	normalizeUri,
 	SingletonPromise,
@@ -21,7 +20,6 @@ import { LanguageError, Range, Source } from '../source/index.js'
 import {
 	type GlobalSymbolTable,
 	LocalSymbol,
-	SymbolImport,
 	SymbolService,
 	SymbolStorage,
 } from '../symbol/index.js'
@@ -37,10 +35,9 @@ import {
 	UriBinderContext,
 	UriPredicateContext,
 } from './Context.js'
-import type { Dependency } from './Dependency.js'
-import { DependencyKey } from './Dependency.js'
+import { DependencyManager } from './Dependency.js'
 import { LinterErrorReporter } from './ErrorReporter.js'
-import { ArchiveUriSupporter, FileService, FileUriSupporter } from './FileService.js'
+import { ArchiveUriSupporter, FileService } from './FileService.js'
 import type { RootUriString } from './fileUtil.js'
 import { fileUtil } from './fileUtil.js'
 import type { FileWatcher } from './FileWatcher.js'
@@ -48,7 +45,6 @@ import { MetaRegistry } from './MetaRegistry.js'
 import { ProfilerFactory } from './Profiler.js'
 
 const CacheAutoSaveInterval = 600_000 // 10 Minutes.
-const DependencyHashConcurrency = 16
 
 export type ProjectInitializerContext = Pick<
 	Project,
@@ -252,49 +248,8 @@ export class Project extends EventDispatcher<{
 	readonly projectRoots: RootUriString[]
 	symbolStorage: SymbolStorage
 
-	#dependencyRoots: Set<RootUriString> | undefined
-	readonly #dependencyImports = new Map<string, { checksum: string; storage: SymbolStorage }>()
-	readonly #ignoredDependencyRoots = new Set<string>()
-	#activeDependencyRoot: string | undefined
+	readonly dependencyManager = new DependencyManager(this)
 	#refreshLocalBindings = false
-
-	private isIgnoredDependency(uri: string): boolean {
-		for (const root of this.#ignoredDependencyRoots) {
-			if (fileUtil.isSubUriOf(uri, root)) {
-				return true
-			}
-		}
-		return false
-	}
-
-	private ignoreDependency(root: RootUriString, service: SymbolService): void {
-		this.#ignoredDependencyRoots.add(root)
-		this.#dependencyRoots?.delete(root)
-		for (const uri of this.#dependencyFiles ?? []) {
-			if (fileUtil.isSubUriOf(uri, root)) {
-				this.#dependencyFiles!.delete(uri)
-				this.#symbolUpToDateUris.delete(uri)
-				service.clear({ uri })
-				delete this.cacheService.checksums.files[uri]
-				this.emit('documentErrored', { uri, errors: [] })
-			}
-		}
-	}
-
-	/** Select the appropriate symbol table for a given URI. */
-	private selectSymbolStorage(uri: string): SymbolStorage {
-		if (uri.endsWith('.mcdoc')) {
-			return this.symbolStorage
-		}
-		for (const [root, entry] of this.#dependencyImports) {
-			if (fileUtil.isSubUriOf(uri, root)) {
-				return entry.storage
-			}
-		}
-		return this.symbolStorage
-	}
-
-	#dependencyFiles: Set<string> | undefined
 
 	#roots: readonly RootUriString[] = []
 	/**
@@ -329,7 +284,7 @@ export class Project extends EventDispatcher<{
 	}
 
 	private updateRoots(): void {
-		const rawRoots = [...this.#dependencyRoots ?? [], ...this.projectRoots]
+		const rawRoots = [...this.dependencyManager.roots, ...this.projectRoots]
 		const ans = new Set(rawRoots)
 		// Identify roots indicated by `pack.mcmeta`.
 		for (const file of this.getTrackedFiles()) {
@@ -348,11 +303,12 @@ export class Project extends EventDispatcher<{
 	 * are not loaded into the memory.
 	 */
 	getTrackedFiles(): string[] {
-		const supportedFiles = [
-			...this.#dependencyFiles ?? [],
-			...[...this.watchedFiles].filter(uri => this.isProjectFile(uri)),
-		]
-			.filter(uri => !this.isIgnoredDependency(uri))
+		const supportedFiles = [...this.dependencyManager.files]
+		for (const uri of this.watchedFiles) {
+			if (this.isProjectFile(uri)) {
+				supportedFiles.push(uri)
+			}
+		}
 		this.logger.info(
 			`[Project#getTrackedFiles] Listed ${supportedFiles.length} supported files`,
 		)
@@ -419,18 +375,27 @@ export class Project extends EventDispatcher<{
 		}).on('documentRemoved', ({ uri }) => {
 			this.emit('documentErrored', { errors: [], uri })
 		}).on('fileCreated', async ({ uri }) => {
+			if (this.isFromDependency(uri)) {
+				return
+			}
 			if (uri.endsWith(Project.RootSuffix)) {
 				this.updateRoots()
 			}
-			this.bindUri(uri)
+			this.bindUri(uri, this.symbolStorage)
 			return this.ensureBindingStarted(uri)
 		}).on('fileModified', async ({ uri }) => {
+			if (this.isFromDependency(uri)) {
+				return
+			}
 			this.removeCachedTextDocument(uri)
 			this.#symbolUpToDateUris.delete(uri)
 			if (this.isOnlyWatched(uri)) {
 				await this.ensureBindingStarted(uri)
 			}
 		}).on('fileDeleted', ({ uri }) => {
+			if (this.isFromDependency(uri)) {
+				return
+			}
 			if (uri.endsWith(Project.RootSuffix)) {
 				this.updateRoots()
 			}
@@ -519,59 +484,12 @@ export class Project extends EventDispatcher<{
 		}
 
 		this.#isReady = false
-		this.#ignoredDependencyRoots.clear()
-
-		this.#watcher = projectRootsWatcher
-
-		const getDependencies = async () => {
-			const dependencies: Dependency[] = []
-			for (const input of this.config.env.dependencies) {
-				try {
-					if (DependencyKey.is(input)) {
-						const provider = this.meta.getDependencyProvider(input)
-						if (!provider) {
-							throw new Error(`No provider for ${input}`)
-						}
-
-						dependencies.push(await provider())
-						this.logger.info(
-							`[Project] [getDependencies] Executed provider “${input}”`,
-						)
-					} else {
-						const stats = await this.externals.fs.stat(input)
-						if (stats.isDirectory()) {
-							dependencies.push({ type: 'directory', uri: input })
-						} else if (stats.isFile()) {
-							dependencies.push({ type: 'tarball-file', uri: input })
-						} else {
-							throw new Error('Unsupported file entry type')
-						}
-					}
-				} catch (e) {
-					this.logger.error(`[Project] [getDependencies] Bad dependency “${input}”`, e)
-				}
-			}
-			return dependencies
-		}
-		const listDependencyFiles = async () => {
-			const dependencies = await getDependencies()
-			const fileUriSupporter = await FileUriSupporter.create(
-				dependencies,
-				this.externals,
-				this.logger,
-			)
-			const archiveUriSupporter = await ArchiveUriSupporter.create(
-				dependencies,
-				this.externals,
-				this.logger,
-			)
-			this.fs.register('file:', fileUriSupporter, true)
-			this.fs.register(ArchiveUriSupporter.Protocol, archiveUriSupporter, true)
-		}
+		const listDependencies = this.dependencyManager.discover()
 		const listProjectFiles = async () => {
-			if (!this.#watcher) {
+			if (!projectRootsWatcher) {
 				return
 			}
+			this.#watcher = projectRootsWatcher
 
 			this.#watcher
 				.on('add', (uri) => {
@@ -604,12 +522,10 @@ export class Project extends EventDispatcher<{
 
 		const __profiler = this.profilers.get('project#ready')
 
-		await Promise.all([listDependencyFiles(), listProjectFiles()])
-
-		this.#dependencyFiles = new Set([...this.fs.listFiles()]
-			.filter((uri) => !this.shouldExclude(uri)))
-		this.#dependencyRoots = new Set(this.fs.listRoots())
-
+		await Promise.all([listDependencies, listProjectFiles()])
+		for (const uri of this.dependencyManager.files) {
+			this.removeCachedTextDocument(uri)
+		}
 		this.updateRoots()
 		__profiler.task('List URIs')
 		const symbolService = new SymbolService(this.symbolStorage)
@@ -627,136 +543,44 @@ export class Project extends EventDispatcher<{
 		}
 		__profiler.task('Register Symbols')
 
-		const previousImports = new Map(
-			this.cacheService.imports.map(({ uri, checksum }) => [uri, checksum]),
-		)
-		const obsoleteProviders = new Set<string>()
-		this.#dependencyImports.clear()
-		const dependencyChecksums = new Map<string, string>()
-		// Reuse these hashes during cache validation.
-		const dependencyHashes = new Map<string, string>()
-		const unreadable = new Set<string>()
-		const dependencies = this.#dependencyFiles
-		const pendingFiles = dependencies.values()
-		const hashFiles = async () => {
-			for (const uri of pendingFiles) {
-				try {
-					dependencyHashes.set(uri, await this.fs.hash(uri))
-				} catch (error) {
-					if (
-						this.externals.error.isKind(error, 'ENOENT')
-						|| this.externals.error.isKind(error, 'EISDIR')
-					) {
-						dependencies.delete(uri)
-						delete this.cacheService.checksums.files[uri]
-						this.emit('fileDeleted', { uri })
-					} else {
-						unreadable.add(uri)
-						this.logger.error(`[Project#ready] Failed hashing dependency file ${uri}`, error)
-					}
-				}
-			}
-		}
-		const workerCount = Math.min(DependencyHashConcurrency, dependencies.size)
-		await Promise.all(Array.from({ length: workerCount }, hashFiles))
-		const packages = []
-		for (const root of this.#dependencyRoots) {
-			const files = [...dependencies].filter(uri => fileUtil.isSubUriOf(uri, root)).sort()
-			if (files.some(uri => unreadable.has(uri))) {
-				// A partial fingerprint could identify this as a different, valid package.
-				this.ignoreDependency(root, symbolService)
-				continue
-			}
-			const hashes = files.map(uri => [uri.slice(root.length), dependencyHashes.get(uri)!])
-			packages.push({ root, files, checksum: await getSha1(JSON.stringify(hashes)) })
-		}
-		// Keep an unchanged cached package ahead of newly added copies, regardless of config order.
-		packages.sort((a, b) =>
-			Number(previousImports.get(b.root) === b.checksum)
-			- Number(previousImports.get(a.root) === a.checksum)
-		)
-		const importedChecksums = new Set<string>()
-		for (const { root, files, checksum } of packages) {
-			if (importedChecksums.has(checksum)) {
-				this.ignoreDependency(root, symbolService)
-				continue
-			}
-			importedChecksums.add(checksum)
-			dependencyChecksums.set(root, checksum)
-			const previous = previousImports.get(root)
-			previousImports.delete(root)
-			if (previous === checksum) {
-				for (const uri of files) {
-					if (!uri.endsWith('.mcdoc')) {
-						this.#symbolUpToDateUris.add(uri)
-					}
-				}
-			} else {
-				if (previous !== undefined) {
-					obsoleteProviders.add(previous)
-				}
-				for (const uri of files) {
-					this.removeCachedTextDocument(uri)
-				}
-				this.#dependencyImports.set(root, {
-					checksum,
-					storage: this.symbolStorage.createDependencyStorage(),
-				})
-			}
-		}
-		for (const checksum of previousImports.values()) {
-			obsoleteProviders.add(checksum)
-		}
-		for (const checksum of importedChecksums) {
-			obsoleteProviders.delete(checksum)
-		}
-		this.updateRoots()
-		this.#refreshLocalBindings = obsoleteProviders.size > 0 || this.#dependencyImports.size > 0
-		for (const provider of obsoleteProviders) {
-			SymbolImport.removeDependencySymbols(symbolService, provider)
-		}
-		const dependencyFilesToBind = [...this.#dependencyFiles].filter(uri =>
-			// It is semantically not very clear to randomly include mcdoc files here
-			// Consider refactor this later
-			uri.endsWith('.mcdoc')
-			|| this.selectSymbolStorage(uri) !== this.symbolStorage
-		)
-
+		this.#refreshLocalBindings = this.dependencyManager.changed
 		const cachedErrorUris = Object.keys(this.cacheService.errors)
 
-		const { addedFiles, changedFiles, removedFiles } = await this.cacheService.validate(
-			dependencyHashes,
-		)
+		const { addedFiles, changedFiles, removedFiles } = await this.cacheService.validate()
 		this.logger.info(
 			`[Project#ready] Files added/changed/removed: ${addedFiles.length}/${changedFiles.length}/${removedFiles.length}`,
 		)
 		for (const uri of removedFiles) {
-			this.emit('fileDeleted', { uri })
+			if (this.isFromDependency(uri)) {
+				this.symbolStorage.clear({ uri })
+			} else {
+				this.emit('fileDeleted', { uri })
+			}
 		}
 		__profiler.task('Validate Cache')
 
-		if (addedFiles.length > 0 || dependencyFilesToBind.length > 0) {
-			this.bindUri([
-				...new Set([
-					...addedFiles.filter(
-						uri => (!this.#dependencyFiles!.has(uri) || uri.endsWith('.mcdoc')),
-					),
-					...dependencyFilesToBind,
-				]),
-			])
-		}
-		for (const { storage, checksum } of this.#dependencyImports.values()) {
-			SymbolImport.replaceDependencySymbols(symbolService, storage, checksum)
-		}
+		this.bindUris(addedFiles, this.symbolStorage)
 		__profiler.task('Bind URIs')
 
-		const localFiles = this.#refreshLocalBindings
-			? this.getTrackedFiles().filter(uri => !this.#dependencyFiles!.has(uri))
-			: [...addedFiles, ...changedFiles].filter(uri => !this.#dependencyFiles!.has(uri))
-		const files = [...new Set([...dependencyFilesToBind, ...localFiles])].sort(
-			this.meta.uriSorter,
-		)
-		__profiler.task('Sort URIs')
+		const __bindProfiler = this.profilers.get('project#ready#bind', 'top-n', 50)
+		await this.dependencyManager.bind({
+			bindUris: (uris, storage) => this.bindUris(uris, storage),
+			bindFile: async (uri, storage) => {
+				const doc = await this.read(uri)
+				if (!doc) {
+					throw new Error(`Could not read ${uri}`)
+				}
+				const node = this.parse(doc)
+				await this.bindDocument(doc, node, storage, 'prebound')
+				this.emit('documentUpdated', { doc, node })
+				__bindProfiler.task(uri)
+			},
+		})
+		this.#refreshLocalBindings ||= this.dependencyManager.changed
+		const files = (this.#refreshLocalBindings
+			? this.getTrackedFiles().filter(uri => this.isProjectFile(uri))
+			: [...addedFiles, ...changedFiles]).sort(this.meta.uriSorter)
+		__profiler.task('Bind dependencies')
 
 		const fileCountByExtension = new Map<string, number>()
 		for (const file of files) {
@@ -770,38 +594,12 @@ export class Project extends EventDispatcher<{
 			this.logger.info(`[Project#ready] File extension ${ext}: ${count}`)
 		}
 
-		const __bindProfiler = this.profilers.get('project#ready#bind', 'top-n', 50)
-		// Shared mcdoc dispatchers must be available even when no other module imports them.
-		for (
-			const uri of files.filter(uri => this.#dependencyFiles!.has(uri) && uri.endsWith('.mcdoc'))
-		) {
-			await this.ensureBindingStarted(uri)
-			__bindProfiler.task(uri)
-		}
-		for (const [root, { storage, checksum }] of this.#dependencyImports) {
-			this.#activeDependencyRoot = root
-			for (
-				const uri of files.filter(uri =>
-					!uri.endsWith('.mcdoc') && fileUtil.isSubUriOf(uri, root)
-				)
-			) {
-				await this.ensureBindingStarted(uri)
-				__bindProfiler.task(uri)
-			}
-			SymbolImport.replaceDependencySymbols(symbolService, storage, checksum)
-		}
-		this.#activeDependencyRoot = undefined
-		for (const uri of files.filter(uri => !this.#dependencyFiles!.has(uri))) {
+		for (const uri of files) {
 			await this.ensureBindingStarted(uri)
 			__bindProfiler.task(uri)
 		}
 		__bindProfiler.finalize()
-		this.#dependencyImports.clear()
 		symbolService.trim()
-		this.cacheService.imports = [...dependencyChecksums].map(([uri, checksum]) => ({
-			uri,
-			checksum,
-		}))
 		__profiler.task('Bind Files')
 
 		await this.refreshCachedErrors(cachedErrorUris)
@@ -858,6 +656,10 @@ export class Project extends EventDispatcher<{
 
 	async restart(): Promise<void> {
 		try {
+			this.dependencyManager.reset()
+			for (const entry of this.#clientManagedDocAndNodes.values()) {
+				entry.node = this.parse(entry.doc)
+			}
 			this.#bindingInProgressUris.clear()
 			this.#symbolUpToDateUris.clear()
 			this.#readyPromise = undefined
@@ -1004,7 +806,7 @@ export class Project extends EventDispatcher<{
 	}
 
 	private async analyzeDocument(doc: TextDocument, node: FileNode<AstNode>): Promise<void> {
-		if (this.isIgnoredDependency(doc.uri)) {
+		if (this.dependencyManager.isIgnored(doc.uri)) {
 			return
 		}
 		if (this.isProjectFile(doc.uri)) {
@@ -1020,30 +822,33 @@ export class Project extends EventDispatcher<{
 		if (node.binderErrors && node.checkerErrors) {
 			return
 		}
-		const storage = this.symbolStorage.createView(doc.uri)
-		await this.bindDocument(doc, node, storage)
+		const storage = this.dependencyManager.createView(doc.uri)
+		await this.bindDocument(doc, node, storage, 'view')
 		await this.check(doc, node, storage)
 	}
 
 	private async bindDocument(
 		doc: TextDocument,
 		node: FileNode<AstNode>,
-		viewStorage?: SymbolStorage,
+		storage = this.symbolStorage,
+		mode: 'normal' | 'view' | 'prebound' = 'normal',
 	): Promise<void> {
 		if (node.binderErrors) {
 			return
 		}
 		try {
-			if (!viewStorage) {
+			if (mode === 'normal') {
 				this.#bindingInProgressUris.add(doc.uri)
 			}
-			this.bindUri(doc.uri, viewStorage)
+			if (mode !== 'prebound') {
+				this.bindUri(doc.uri, storage)
+			}
 			const binder = this.meta.getBinder(node.type)
 			const ctx = BinderContext.create(this, {
 				doc,
-				symbols: new SymbolService(viewStorage ?? this.selectSymbolStorage(doc.uri)),
+				symbols: new SymbolService(storage),
 			})
-			if (viewStorage) {
+			if (mode === 'view') {
 				ctx.ensureBindingStarted = async () => {}
 			}
 			ctx.symbols.clearDocument(node, { contributor: 'binder', uri: doc.uri })
@@ -1052,13 +857,16 @@ export class Project extends EventDispatcher<{
 				await binder(proxy, ctx)
 				node.binderErrors = ctx.err.dump()
 			})
-			if (!viewStorage) {
+			if (mode === 'normal') {
 				this.#symbolUpToDateUris.add(doc.uri)
 			}
 		} catch (e) {
+			if (mode === 'prebound') {
+				throw e
+			}
 			this.logger.error(`[Project] [bind] Failed for ${doc.uri} # ${doc.version}`, e)
 		} finally {
-			if (!viewStorage) {
+			if (mode === 'normal') {
 				this.#bindingInProgressUris.delete(doc.uri)
 			}
 		}
@@ -1070,7 +878,7 @@ export class Project extends EventDispatcher<{
 		node: FileNode<AstNode>,
 		viewStorage?: SymbolStorage,
 	): Promise<void> {
-		if (node.checkerErrors || this.isIgnoredDependency(doc.uri)) {
+		if (node.checkerErrors || this.dependencyManager.isIgnored(doc.uri)) {
 			return
 		}
 		try {
@@ -1094,18 +902,13 @@ export class Project extends EventDispatcher<{
 		}
 	}
 
-	private isFromDependency(uri: string): boolean {
-		for (const root of this.#dependencyRoots ?? []) {
-			if (fileUtil.isSubUriOf(uri, root)) {
-				return true
-			}
-		}
-		return false
+	isFromDependency(uri: string): boolean {
+		return !!this.dependencyManager.getOwningDependency(uri)
 	}
 
 	private isProjectFile(uri: string): boolean {
-		return this.projectRoots.some(root => fileUtil.isSubUriOf(uri, root))
-			&& !this.isFromDependency(uri)
+		return !this.dependencyManager.hasDependencyRoot(uri)
+			&& this.projectRoots.some(root => fileUtil.isSubUriOf(uri, root))
 	}
 
 	private lint(doc: TextDocument, node: FileNode<AstNode>, symbols: SymbolService): void {
@@ -1167,69 +970,42 @@ export class Project extends EventDispatcher<{
 		) {
 			return
 		}
-		const storage = this.selectSymbolStorage(uri)
-		if (
-			!this.isProjectFile(uri) && !(this.#dependencyFiles?.has(uri)
-				&& (uri.endsWith('.mcdoc') || storage !== this.symbolStorage))
-		) {
-			return
+		if (!this.isProjectFile(uri)) {
+			return this.dependencyManager.ensureBindingStarted(uri)
 		}
-
 		this.#bindingInProgressUris.add(uri)
-
 		try {
 			const doc = await this.read(uri)
 			if (
 				!doc
-				|| (!this.#refreshLocalBindings && storage === this.symbolStorage
+				|| (!this.#refreshLocalBindings
 					&& !(await this.cacheService.hasFileChangedSinceCache(doc)))
 			) {
 				return
 			}
-
 			const node = this.parse(doc)
 			await this.bindDocument(doc, node)
-			for (const [root, entry] of this.#dependencyImports) {
-				if (
-					!uri.endsWith('.mcdoc') && root !== this.#activeDependencyRoot
-					&& fileUtil.isSubUriOf(uri, root)
-				) {
-					SymbolImport.replaceDependencySymbols(
-						new SymbolService(this.symbolStorage),
-						entry.storage,
-						entry.checksum,
-					)
-				}
-			}
 			this.emit('documentUpdated', { doc, node })
 		} finally {
 			this.#bindingInProgressUris.delete(uri)
 		}
 	}
 
-	private bindUri(param: string | string[], viewStorage?: SymbolStorage): void {
-		const groups = new Map<SymbolStorage, string[]>()
-		for (const uri of Array.isArray(param) ? param : [param]) {
-			if (this.isIgnoredDependency(uri)) {
-				continue
-			}
-			const storage = viewStorage ?? this.selectSymbolStorage(uri)
-			const group = groups.get(storage) ?? []
-			group.push(uri)
-			groups.set(storage, group)
+	private bindUri(uri: string, storage: SymbolStorage): void {
+		storage.clear({ contributor: 'uri_binder', uri })
+		this.bindUris([uri], storage)
+	}
+
+	private bindUris(uris: readonly string[], storage: SymbolStorage): void {
+		if (!uris.length) {
+			return
 		}
-		for (const [storage, uris] of groups) {
-			const symbolService = new SymbolService(storage)
-			const ctx = UriBinderContext.create(this, symbolService)
-			if (typeof param === 'string') {
-				symbolService.clear({ contributor: 'uri_binder', uri: param })
+		const ctx = UriBinderContext.create(this, new SymbolService(storage))
+		ctx.symbols.contributeAs('uri_binder', () => {
+			for (const binder of this.meta.uriBinders) {
+				binder(uris, ctx)
 			}
-			ctx.symbols.contributeAs('uri_binder', () => {
-				for (const binder of this.meta.uriBinders) {
-					binder(uris, ctx)
-				}
-			})
-		}
+		})
 	}
 
 	private static readonly AnalysisYieldInterval = 100
@@ -1429,8 +1205,9 @@ export class Project extends EventDispatcher<{
 	 *                 its file extension.
 	 */
 	public shouldExclude(uri: string, language?: string): boolean {
-		return this.isIgnoredDependency(uri)
-			|| (!this.isSupportedLanguage(uri, language) && !ConfigService.isConfigFile(uri))
+		return this.dependencyManager.isIgnored(uri)
+			|| (!this.isSupportedLanguage(uri, language)
+				&& !this.#configService.isProjectConfigFile(uri))
 			|| Project.isUserExcluded(this.config.env.exclude, uri)
 	}
 
@@ -1491,14 +1268,14 @@ export class Project extends EventDispatcher<{
 
 	private shouldRemove(uri: string): boolean {
 		return (!this.#clientManagedUris.has(uri)
-			&& !this.#dependencyFiles?.has(uri)
+			&& !this.isFromDependency(uri)
 			&& !this.watchedFiles.has(uri))
 	}
 
 	private isOnlyWatched(uri: string): boolean {
 		return (this.watchedFiles.has(uri)
 			&& !this.#clientManagedUris.has(uri)
-			&& !this.#dependencyFiles?.has(uri))
+			&& !this.isFromDependency(uri))
 	}
 
 	public async onEditorConfigurationUpdate(editorConfiguration: PartialConfig) {
